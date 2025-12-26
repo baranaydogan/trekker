@@ -1,7 +1,4 @@
 #include "cmd.h"
-#include <algorithm>
-#include <string>
-#include "dMRI/tractography/autoencoder/StreamlineAutoencoder.h"
 
 using namespace NIBR;
 
@@ -246,7 +243,7 @@ void modelTest(CLI::App* app)
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
 
 
-    app->add_option("--newGenSize",           newGenSize,       "Amount of non-flipped values in new gen models");
+    app->add_option("--newGenSize",          newGenSize,         "Amount of magnitude values in new gen models");
 
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");

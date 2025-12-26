@@ -1,6 +1,4 @@
 #include "cmd.h"
-#include "dMRI/tractography/autoencoder/StreamlineAutoencoder.h"
-#include "dMRI/tractography/autoencoder/autoEncoderUtils.h"
 
 using namespace NIBR;
 
@@ -99,7 +97,7 @@ void decode(CLI::App* app)
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 float");
 
-    app->add_option("--newGenSize",           newGenSize,       "Amount of non-flipped values in new gen models");
+    app->add_option("--newGenSize",          newGenSize,         "Amount of magnitude values in new gen models");
     
     app->add_flag("--skip, -s",              skip,               "Skip if the output exists.");
     app->add_flag("--tck, -t",               tck,                "Write .tck files instead of the default .vtk");
