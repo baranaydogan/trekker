@@ -1,12 +1,24 @@
 #include "cmd.h"
+#include "dMRI/tractography/autoencoder/streamlineAutoencoder_aux.h"
 
 using namespace NIBR;
 
-namespace CMDARGS_FINDCLUSTERCENTERS {
+// struct StreamlineAutoencoderDefinition {
+//     std::string  moduleFile; // Path to the torch script module
+//     ModelType    aeType;     // Model type
+//     int          inpDim;     // Input dimension
+//     int          latDim;     // Latent dimension
+//     int          finDim;     // FINSR dimension
+//     torch::Dtype dType;      // Data type
+//     double       distScaler; // Scaling factor to match real-space distance (this value can be obtained with the modelTest command)
+// };
+
+namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
+
     std::string  inp_path;
     std::string  out_path;
 
-    std::tuple<std::string, int, int, std::string, double> model_spec("", 0, 0, "", 1.0); // module_path, inp_dim, lat_dim, data type, distance scaler
+    std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
 
     float  maxDist;
     int    maxIteration     = 0;
@@ -20,12 +32,11 @@ namespace CMDARGS_FINDCLUSTERCENTERS {
     int numberOfThreads     =  0;
     std::string verbose     = "info";
     bool force              = false;
-    size_t newGenSize       = 0;
 }
 
-using namespace CMDARGS_FINDCLUSTERCENTERS;
+using namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS;
 
-void run_findClusterCenters()
+void run_autoencoder_findClusterCenters()
 { 
 
     parseCommon(numberOfThreads,verbose);
@@ -68,13 +79,20 @@ void run_findClusterCenters()
     
 
     // Set model
-    StreamlineAutoencoder model = StreamlineAutoencoder(model_spec, useCPU, newGenSize);
+    // Set model
+    StreamlineAutoencoderDefinition modelDef;
+    modelDef.moduleFile = std::get<0>(model_spec);
+    modelDef.inpDim     = std::get<1>(model_spec);
+    modelDef.latDim     = std::get<2>(model_spec);
+    modelDef.finDim     = std::get<3>(model_spec);
+    modelDef.dType      = to_dType(std::get<4>(model_spec));
+    modelDef.aeType     = (modelDef.finDim == 0) ? ModelType::SAE_1D : ModelType::SAE_FINSR;
+    modelDef.distScaler = 1.0;
+
+    StreamlineAutoencoder model = StreamlineAutoencoder(modelDef, useCPU);
     if (!model.isReady()) return;
 
-    int latDimMultiplier = 2;
-    if(model.newGenSize > 0) {
-        latDimMultiplier = 1;
-    }
+    int latDimMultiplier = model.getLatDimMultiplier();
 
     // Open binary files to read encoded streamlines
     std::vector<std::ifstream*> file;
@@ -91,7 +109,7 @@ void run_findClusterCenters()
             return false;
         }
         std::streampos fileSize = ifs->tellg();
-        int streamlineCount     = fileSize / (sizeof(float) * latDimMultiplier * model.latDim);
+        int streamlineCount     = fileSize / (sizeof(float) * latDimMultiplier * model.getLatDim());
         totalCnt               += streamlineCount;
         ifs->seekg(0, std::ios::beg);  // Move the file pointer back to the beginning
         
@@ -177,12 +195,12 @@ void run_findClusterCenters()
         out.reserve(readCnt);
 
         // Read streamlines from the selected file
-        std::vector<float> fileBatch(streamlinesToRead * latDimMultiplier * model.latDim);
-        file[fileIndex]->seekg(localStartInd * sizeof(float) * latDimMultiplier * model.latDim, std::ios::beg);
-        file[fileIndex]->read(reinterpret_cast<char*>(fileBatch.data()), sizeof(float) * latDimMultiplier * model.latDim * streamlinesToRead);
+        std::vector<float> fileBatch(streamlinesToRead * latDimMultiplier * model.getLatDim());
+        file[fileIndex]->seekg(localStartInd * sizeof(float) * latDimMultiplier * model.getLatDim(), std::ios::beg);
+        file[fileIndex]->read(reinterpret_cast<char*>(fileBatch.data()), sizeof(float) * latDimMultiplier * model.getLatDim() * streamlinesToRead);
 
         for (int i = 0; i < streamlinesToRead; ++i) {
-            Eigen::VectorXf eigenVec = Eigen::VectorXf::Map(fileBatch.data() + i * 2 * model.latDim, latDimMultiplier * model.latDim);
+            Eigen::VectorXf eigenVec = Eigen::VectorXf::Map(fileBatch.data() + i * 2 * model.getLatDim(), latDimMultiplier * model.getLatDim());
             out.push_back(std::move(eigenVec));
         }
 
@@ -207,11 +225,11 @@ void run_findClusterCenters()
             int streamlinesToRead = std::min(scnt_batch[i], readCnt - int(out.size()));
             if (streamlinesToRead <= 0) break;
 
-            std::vector<float> fileBatch(streamlinesToRead * latDimMultiplier * model.latDim);
-            file[i]->read(reinterpret_cast<char*>(fileBatch.data()), sizeof(float) * latDimMultiplier * model.latDim * streamlinesToRead);
+            std::vector<float> fileBatch(streamlinesToRead * latDimMultiplier * model.getLatDim());
+            file[i]->read(reinterpret_cast<char*>(fileBatch.data()), sizeof(float) * latDimMultiplier * model.getLatDim() * streamlinesToRead);
 
             for (int s = 0; s < streamlinesToRead; s++) {
-                Eigen::VectorXf eigenVec = Eigen::VectorXf::Map(fileBatch.data() + s * latDimMultiplier * model.latDim, latDimMultiplier * model.latDim);
+                Eigen::VectorXf eigenVec = Eigen::VectorXf::Map(fileBatch.data() + s * latDimMultiplier * model.getLatDim(), latDimMultiplier * model.getLatDim());
                 out.push_back(std::move(eigenVec));
             }
         }
@@ -233,11 +251,11 @@ void run_findClusterCenters()
     // Build an empty KD-Tree
     PointCloud cloud;
     typedef nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<float, PointCloud>,PointCloud,-1> KDTree;
-    KDTree kdtree(model.latDim, cloud, nanoflann::KDTreeSingleIndexAdaptorParams( ((256/model.latDim) > 10) ? 10 : (256/model.latDim) ) ) ;
+    KDTree kdtree(model.getLatDim(), cloud, nanoflann::KDTreeSingleIndexAdaptorParams( ((256/model.getLatDim()) > 10) ? 10 : (256/model.getLatDim()) ) ) ;
     kdtree.buildIndex();
 
     // Adjust maxDist based on model's distance scaling factor
-    float adjMaxDist = (maxDist/model.distScaler) * (maxDist/model.distScaler);
+    float adjMaxDist = (maxDist/model.getDistScaler()) * (maxDist/model.getDistScaler());
 
     disp(MSG_INFO,"Clustering...");
     int totRead = 0;
@@ -284,7 +302,7 @@ void run_findClusterCenters()
         // Build an empty KD-Tree for local clusters
         PointCloud localCloud;
         typedef nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<float, PointCloud>,PointCloud,-1> KDTree;
-        KDTree localKdtree(model.latDim, localCloud, nanoflann::KDTreeSingleIndexAdaptorParams(10));
+        KDTree localKdtree(model.getLatDim(), localCloud, nanoflann::KDTreeSingleIndexAdaptorParams(10));
         localKdtree.buildIndex();
 
         std::vector<std::atomic<bool>> unassigned(batchSize);    // True if a streamline in the batch did not belong to any existing cluster
@@ -305,10 +323,10 @@ void run_findClusterCenters()
                 kdtree.findNeighbors(resultSet1, batch[task.no].data(),             nanoflann::SearchParameters());
                 if (squaredDistToClosestClusterCenter < adjMaxDist) return;
 
-                if(newGenSize == 0) {
+                if(model.getAeType() == NIBR::SAE_1D) {
                     nanoflann::KNNResultSet<float> resultSet2(1);
                     resultSet2.init(&closestCenterIndex, &squaredDistToClosestClusterCenter);
-                    kdtree.findNeighbors(resultSet2, batch[task.no].data()+model.latDim, nanoflann::SearchParameters());
+                    kdtree.findNeighbors(resultSet2, batch[task.no].data()+model.getLatDim(), nanoflann::SearchParameters());
                     if (squaredDistToClosestClusterCenter < adjMaxDist) return;
                 }
             }
@@ -332,10 +350,10 @@ void run_findClusterCenters()
                 localKdtree.findNeighbors(resultSet1, batch[rInd].data(),    nanoflann::SearchParameters());
                 if (squaredDistToClosestClusterCenter < adjMaxDist) return;
 
-                if(newGenSize == 0) {
+                if(model.getAeType() == NIBR::SAE_1D) {
                     nanoflann::KNNResultSet<float> resultSet2(1);
                     resultSet2.init(&closestCenterIndex, &squaredDistToClosestClusterCenter);
-                    localKdtree.findNeighbors(resultSet2, batch[rInd].data()+model.latDim, nanoflann::SearchParameters());
+                    localKdtree.findNeighbors(resultSet2, batch[rInd].data()+model.getLatDim(), nanoflann::SearchParameters());
                     if (squaredDistToClosestClusterCenter < adjMaxDist) return;
                 }
             }
@@ -348,11 +366,11 @@ void run_findClusterCenters()
                     float sum1 = 0;
                     float sum2 = 0;
 
-                    for (int i = 0; i < model.latDim; i++) {
+                    for (int i = 0; i < model.getLatDim(); i++) {
                         float d1 = (batch[rInd][i] - unassignedClusterCenters[ind][i]);
                         sum1    += d1 * d1;
-                        if(newGenSize == 0) {
-                            float d2 = (batch[rInd][i] - unassignedClusterCenters[ind][i + model.latDim]);
+                        if(model.getAeType() == NIBR::SAE_1D) {
+                            float d2 = (batch[rInd][i] - unassignedClusterCenters[ind][i + model.getLatDim()]);
                             sum2    += d2 * d2;
                         }
                         
@@ -448,7 +466,7 @@ void run_findClusterCenters()
     }
     
     for (const auto& c : clusterCenters) {
-        ofs.write(reinterpret_cast<const char*>(c.data()), latDimMultiplier * model.latDim * sizeof(float));
+        ofs.write(reinterpret_cast<const char*>(c.data()), latDimMultiplier * model.getLatDim() * sizeof(float));
     }
     ofs.close();
 
@@ -458,7 +476,7 @@ void run_findClusterCenters()
 }          
     
      
-void findClusterCenters(CLI::App* app)   
+void autoencoder_findClusterCenters(CLI::App* app)   
 { 
 
     app->formatter(std::make_shared<CustomHelpFormatter>());
@@ -471,8 +489,8 @@ void findClusterCenters(CLI::App* app)
     app->add_option("<output>",              out_path,           "Output latent representations of cluster centers (.clc).")
         ->required();
 
-    app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, data type (float or double), and distance scaling factor of the model. E.g. /model/test_model.pt 256 64 float 0.08. The distance scaler factor of the model can be obtained using the \"modelTest\" command.");
-
+    app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
+    
     app->add_option("--maxDist, -d",         maxDist,            "Maximum distance from any cluster center.")
         ->required();
 
@@ -486,14 +504,11 @@ void findClusterCenters(CLI::App* app)
 
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
 
-    app->add_option("--newGenSize",          newGenSize,         "Amount of magnitude values in new gen models");
-
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
 
-    app->callback(run_findClusterCenters);  
+    app->callback(run_autoencoder_findClusterCenters);  
      
 }
-
-                       
+       

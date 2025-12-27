@@ -11,10 +11,10 @@ message(STATUS ">> Building ${CMDNAME}")
 
 set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install")
 
-option(BUILD_SHARED_LIBS    "Build shared libraries"                ON)
-option(USE_SYSTEM_NIBRARY   "Use system nibrary if exists"          OFF)
-option(BUILD_NATIVE         "Build with -march=native optimization" ON)
-option(ENABLE_AUTOENCODER       "Enable autoencoder features. Requires Torch" OFF)
+option(BUILD_SHARED_LIBS    "Build shared libraries"                        ON)
+option(USE_SYSTEM_NIBRARY   "Use system nibrary if exists"                  OFF)
+option(ENABLE_AUTOENCODER   "Enable autoencoder features. Requires Torch"   OFF)
+option(BUILD_NATIVE         "Build with -march=native optimization"         ON)
 
 # Using C++17 standard
 set(CMAKE_CXX_STANDARD 17)
@@ -37,17 +37,13 @@ file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR}
 
 list(REMOVE_ITEM SRCS "main.cpp")
 
-# remove dummy file from sources if using ae
-if(ENABLE_AUTOENCODER)
-    list(REMOVE_ITEM SRCS "src/cmd/ae_dummy.cpp")
-endif()
-
 # remove autoencoder files if not using ae
 if(NOT ENABLE_AUTOENCODER)
-    list(REMOVE_ITEM SRCS "src/cmd/ae_decode.cpp")
-    list(REMOVE_ITEM SRCS "src/cmd/ae_encode.cpp")
-    list(REMOVE_ITEM SRCS "src/cmd/ae_modelTest.cpp")
-    list(REMOVE_ITEM SRCS "src/cmd/ae_findClusterCenters.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_cmd.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_decode.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_encode.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_modelTest.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_findClusterCenters.cpp")
 endif()
 
 # Set executable
@@ -71,6 +67,7 @@ endif()
 if(ENABLE_AUTOENCODER)
     find_package(Torch REQUIRED)
     target_link_libraries(${CMDNAME} ${TORCH_LIBRARIES})
+    target_compile_definitions(${CMDNAME} PRIVATE ENABLE_AUTOENCODER)
 endif()
 
 if ((CMAKE_CXX_COMPILER_ID MATCHES "GNU") OR (CMAKE_CXX_COMPILER_ID MATCHES "Clang") )

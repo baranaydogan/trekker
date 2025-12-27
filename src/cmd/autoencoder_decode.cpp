@@ -2,11 +2,22 @@
 
 using namespace NIBR;
 
-namespace CMDARGS_DECODE {
+// struct StreamlineAutoencoderDefinition {
+//     std::string  moduleFile; // Path to the torch script module
+//     ModelType    aeType;     // Model type
+//     int          inpDim;     // Input dimension
+//     int          latDim;     // Latent dimension
+//     int          finDim;     // FINSR dimension
+//     torch::Dtype dType;      // Data type
+//     double       distScaler; // Scaling factor to match real-space distance (this value can be obtained with the modelTest command)
+// };
+
+namespace CMDARGS_AUTOENCODER_DECODE {
+
     std::string  inp_path;
     std::string  out_path;
 
-    std::tuple<std::string, int, int, std::string> model_spec("", 0, 0, ""); // module_path, inp_dim, lat_dim, datatype
+    std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
 
     int  batchSize          = 512;
     bool useCPU             = false;
@@ -16,12 +27,12 @@ namespace CMDARGS_DECODE {
     int numberOfThreads     =  0;
     std::string verbose     = "info";
     bool force              = false;
-    size_t newGenSize       = 0;
+
 }
 
-using namespace CMDARGS_DECODE; 
+using namespace CMDARGS_AUTOENCODER_DECODE; 
  
-void run_decode()
+void run_autoencoder_decode()
 { 
 
     parseCommon(numberOfThreads,verbose);
@@ -42,7 +53,16 @@ void run_decode()
     }
 
     // Set model
-    StreamlineAutoencoder model = StreamlineAutoencoder(model_spec, useCPU, newGenSize);
+    StreamlineAutoencoderDefinition modelDef;
+    modelDef.moduleFile = std::get<0>(model_spec);
+    modelDef.inpDim     = std::get<1>(model_spec);
+    modelDef.latDim     = std::get<2>(model_spec);
+    modelDef.finDim     = std::get<3>(model_spec);
+    modelDef.dType      = to_dType(std::get<4>(model_spec));
+    modelDef.aeType     = (modelDef.finDim == 0) ? ModelType::SAE_1D : ModelType::SAE_FINSR;
+    modelDef.distScaler = 1.0;
+
+    StreamlineAutoencoder model = StreamlineAutoencoder(modelDef, useCPU);
     if (!model.isReady()) return;
 
     if (isFile) {
@@ -82,7 +102,7 @@ void run_decode()
 }          
     
      
-void decode(CLI::App* app)   
+void autoencoder_decode(CLI::App* app)   
 { 
 
     app->formatter(std::make_shared<CustomHelpFormatter>());
@@ -95,9 +115,7 @@ void decode(CLI::App* app)
     app->add_option("<output>",              out_path,           "Output path. Either a tractogram file (.vtk,.tck) or a folder.")
         ->required();
 
-    app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 float");
-
-    app->add_option("--newGenSize",          newGenSize,         "Amount of magnitude values in new gen models");
+    app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
     
     app->add_flag("--skip, -s",              skip,               "Skip if the output exists.");
     app->add_flag("--tck, -t",               tck,                "Write .tck files instead of the default .vtk");
@@ -109,7 +127,7 @@ void decode(CLI::App* app)
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
 
-    app->callback(run_decode);  
+    app->callback(run_autoencoder_decode);  
      
 }
 

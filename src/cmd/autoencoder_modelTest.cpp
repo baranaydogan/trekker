@@ -2,10 +2,21 @@
 
 using namespace NIBR;
 
-namespace CMDARGS_MODELTEST {
+// struct StreamlineAutoencoderDefinition {
+//     std::string  moduleFile; // Path to the torch script module
+//     ModelType    aeType;     // Model type
+//     int          inpDim;     // Input dimension
+//     int          latDim;     // Latent dimension
+//     int          finDim;     // FINSR dimension
+//     torch::Dtype dType;      // Data type
+//     double       distScaler; // Scaling factor to match real-space distance (this value can be obtained with the modelTest command)
+// };
+
+namespace CMDARGS_AUTOENCODER_MODELTEST {
+
     std::string  inp_path;
     
-    std::tuple<std::string, int, int, std::string> inp_model_spec("", 0, 0, ""); // module_path, inp_dim, lat_dim, data type
+    std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
 
     int  batchSize          = 512;
     bool useCPU             = false;
@@ -13,10 +24,10 @@ namespace CMDARGS_MODELTEST {
     int numberOfThreads     =  0;
     std::string verbose     = "info";
     bool force              = false;
-    size_t newGenSize       = 0;
+
 }
 
-using namespace CMDARGS_MODELTEST;
+using namespace CMDARGS_AUTOENCODER_MODELTEST;
 
 Eigen::VectorXd vectorToEigen(const std::vector<double>& v) {
     return Eigen::VectorXd::Map(v.data(), v.size());
@@ -74,7 +85,7 @@ std::vector<std::vector<double>> to_double_vector(const std::vector<std::vector<
     return result;
 }
 
-void run_modelTest()
+void run_autoencoder_modelTest()
 {
 
     parseCommon(numberOfThreads,verbose);
@@ -87,7 +98,16 @@ void run_modelTest()
     }
 
     // Set model
-    auto model = NIBR::StreamlineAutoencoder(inp_model_spec, useCPU, newGenSize);
+    StreamlineAutoencoderDefinition modelDef;
+    modelDef.moduleFile = std::get<0>(model_spec);
+    modelDef.inpDim     = std::get<1>(model_spec);
+    modelDef.latDim     = std::get<2>(model_spec);
+    modelDef.finDim     = std::get<3>(model_spec);
+    modelDef.dType      = to_dType(std::get<4>(model_spec));
+    modelDef.aeType     = (modelDef.finDim == 0) ? ModelType::SAE_1D : ModelType::SAE_FINSR;
+    modelDef.distScaler = 1.0;
+
+    StreamlineAutoencoder model = StreamlineAutoencoder(modelDef, useCPU);
     if (!model.isReady()) return;
 
     // Prepare tractogram
@@ -98,42 +118,37 @@ void run_modelTest()
         return;
     }
 
-    NIBR::Tractogram tracObj = tractogram.getTractogram();
-    
-    // Original input streamline
-    NIBR::StreamlineBatch  streamlines = resampleTractogram_withStepCount(tracObj, model.inpDim);
-
-    disp(MSG_DETAIL,"Resampled streamlines for %d points.", model.inpDim);
+    NIBR::Tractogram streamlines = tractogram.getTractogram();
 
     // Latent space representations
-    std::vector<std::vector<double>>              enc_streamlines;
+    std::vector<std::vector<double>> enc_streamlines;
 
     // Decoded streamlines from the latent space representations
     NIBR::StreamlineBatch  dec_streamlines;
 
     auto run_test_with_type = [&](auto type_placeholder) {
         using T = decltype(type_placeholder);
-        auto lat_streamlines = NIBR::encodeStreamlines<T>(streamlines,model,batchSize);         // Encode streamlines in latent space
-        dec_streamlines      = NIBR::decodeStreamlines<T>(lat_streamlines, model, batchSize);   // Decode the encoded streamlines
-        enc_streamlines      =  to_double_vector<T>(lat_streamlines);                     // Convert latent space representation to double type for analysis
+        auto lat_streamlines = model.encode<T>(streamlines,batchSize);      // Encode streamlines in latent space
+        dec_streamlines      = model.decode<T>(lat_streamlines, batchSize); // Decode the encoded streamlines
+        enc_streamlines      = to_double_vector<T>(lat_streamlines);        // Convert latent space representation to double type for analysis
         // disp(MSG_INFO,"Encoding completed.");
     };
      
     // Dispatch to the generic lambda with the correct type
-    if (model.dtype == torch::kFloat)       { run_test_with_type(float{});   } 
-    else if (model.dtype == torch::kDouble) { run_test_with_type(double{});  } 
-    else if (model.dtype == torch::kHalf)   { run_test_with_type(at::Half{});} 
-    else { disp(MSG_ERROR, "Unsupported data type for modelTest: %s", c10::toString(model.dtype)); }
+    if (model.getDType() == torch::kFloat)       { run_test_with_type(float{});   } 
+    else if (model.getDType() == torch::kDouble) { run_test_with_type(double{});  } 
+    else if (model.getDType() == torch::kHalf)   { run_test_with_type(at::Half{});} 
+    else { disp(MSG_ERROR, "Unsupported data type for modelTest: %s", c10::toString(model.getDType())); }
 
-    int real_lat_dim = newGenSize > 0 ? newGenSize : model.latDim;
+    int real_lat_dim = model.getFinDim() > 0 ? model.getFinDim() : model.getLatDim();
 
     // Define one-sided and two-sided distance functions in the latent space
     auto getOneSidedEncodedDistance = [&](size_t idx1, size_t idx2) -> double {
         double sum1 = 0;
         double sum2 = 0;
-        for (int i = 0; i < model.latDim; i++) {
+        for (int i = 0; i < model.getLatDim(); i++) {
             double d1 = (enc_streamlines[idx1][i] - enc_streamlines[idx2][i]);
-            double d2 = (enc_streamlines[idx1][i] - enc_streamlines[idx2][i+model.latDim]);
+            double d2 = (enc_streamlines[idx1][i] - enc_streamlines[idx2][i+model.getLatDim()]);
             sum1   += d1 * d1;
             sum2   += d2 * d2;
         }
@@ -159,11 +174,11 @@ void run_modelTest()
         double sum2 = 0;
         double sum3 = 0;
         double sum4 = 0;
-        for (int i = 0; i < model.latDim; i++) {
-            double d1 = (enc_streamlines[idx1][i]              - enc_streamlines[idx2][i]);
-            double d2 = (enc_streamlines[idx1][i]              - enc_streamlines[idx2][i+model.latDim]);
-            double d3 = (enc_streamlines[idx1][i+model.latDim] - enc_streamlines[idx2][i]);
-            double d4 = (enc_streamlines[idx1][i+model.latDim] - enc_streamlines[idx2][i+model.latDim]);
+        for (int i = 0; i < model.getLatDim(); i++) {
+            double d1 = (enc_streamlines[idx1][i]                   - enc_streamlines[idx2][i]);
+            double d2 = (enc_streamlines[idx1][i]                   - enc_streamlines[idx2][i+model.getLatDim()]);
+            double d3 = (enc_streamlines[idx1][i+model.getLatDim()] - enc_streamlines[idx2][i]);
+            double d4 = (enc_streamlines[idx1][i+model.getLatDim()] - enc_streamlines[idx2][i+model.getLatDim()]);
             sum1     += d1 * d1;
             sum2     += d2 * d2;
             sum3     += d3 * d3;
@@ -185,8 +200,8 @@ void run_modelTest()
 
     auto getDistances = [&](NIBR::MT::TASK task) -> void {
         for (size_t i = 0; i < task.no; i++) {
-            enc_dist1[task.no][i]           = newGenSize > 0 ? getOneSidedEncodedDistance_newgen(task.no, i) : getOneSidedEncodedDistance(task.no, i);
-            enc_dist2[task.no][i]           = newGenSize > 0 ? -1 : getTwoSidedEncodedDistance(task.no, i);
+            enc_dist1[task.no][i]           = model.getFinDim() > 0 ? getOneSidedEncodedDistance_newgen(task.no, i) : getOneSidedEncodedDistance(task.no, i);
+            enc_dist2[task.no][i]           = model.getFinDim() > 0 ? -1 : getTwoSidedEncodedDistance(task.no, i);
             hau_dist[task.no][i]            = getHausdorffDistance(streamlines[task.no], streamlines[i]);
             mdf_dist[task.no][i]            = getMDFDistance(streamlines[task.no], streamlines[i]);
         }
@@ -209,7 +224,8 @@ void run_modelTest()
     disp(MSG_INFO,"Hausdorff and (one-sided) Euc. distance in latent space: %.6f", correlation_coefficient(hau,enc1 ));
     disp(MSG_INFO,"MDF and (one-sided) Euc. distance in latent space:       %.6f", correlation_coefficient(mdf,enc1 ));
     disp(MSG_INFO,"Hausdorff and MDF:                                       %.6f", correlation_coefficient(hau,mdf  ));
-    if(newGenSize==0)
+    
+    if(model.getFinDim()==0)
         disp(MSG_INFO,"One-sided and two-sided Euc. distance in latent space:   %.6f", correlation_coefficient(enc1,enc2));
     else
         disp(MSG_INFO,"One-sided and two-sided Euc. distance in latent space:   Not used with new gen models");
@@ -230,25 +246,21 @@ void run_modelTest()
 }
   
   
-void modelTest(CLI::App* app) 
+void autoencoder_modelTest(CLI::App* app) 
 {  
     app->description("tests how well a model encodes a tractogram");
 
     app->add_option("<input_tractogram>",    inp_path,           "Input tractogram (.vtk, .tck)")
         ->required();
 
-    app->add_option("<model>",               inp_model_spec,     "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, data type (float or double), and distance scaling factor of the model. E.g. /model/test_model.pt 256 64 float 0.08. ")
+    app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float")
         ->required();
 
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
-
-
-    app->add_option("--newGenSize",          newGenSize,         "Amount of magnitude values in new gen models");
-
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
 
-    app->callback(run_modelTest);
+    app->callback(run_autoencoder_modelTest);
 } 
