@@ -118,7 +118,12 @@ void run_autoencoder_modelTest()
         return;
     }
 
-    NIBR::Tractogram streamlines = tractogram.getTractogram();
+    NIBR::Tractogram tracObj = tractogram.getTractogram();
+    
+    // Original input streamline
+    NIBR::StreamlineBatch  streamlines = resampleTractogram_withStepCount(tracObj, modelDef.inpDim);
+
+    disp(MSG_DETAIL,"Resampled streamlines for %d points.", modelDef.inpDim);
 
     // Latent space representations
     std::vector<std::vector<double>> enc_streamlines;

@@ -19,14 +19,15 @@ namespace CMDARGS_AUTOENCODER_DECODE {
 
     std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
 
-    int  batchSize          = 512;
-    bool useCPU             = false;
-    bool skip               = false;
-    bool tck                = false;
+    int   batchSize         = 512;
+    bool  useCPU            = false;
+    bool  skip              = false;
+    bool  tck               = false;
+    float resampleStepSize  = 0.0;
     
-    int numberOfThreads     =  0;
+    int   numberOfThreads   =  0;
     std::string verbose     = "info";
-    bool force              = false;
+    bool  force             = false;
 
 }
 
@@ -66,7 +67,7 @@ void run_autoencoder_decode()
     if (!model.isReady()) return;
 
     if (isFile) {
-        decodeAndSave(inp_path,out_path,!skip,model,batchSize);
+        decodeAndSave(inp_path,out_path,!skip,model,batchSize,resampleStepSize);
         return;
     }
 
@@ -80,20 +81,23 @@ void run_autoencoder_decode()
     files.insert(files.end(),clcFiles.begin(),clcFiles.end());
 
     for (auto& t : files) {
-        auto out = (tck) ? out_path+"/"+removeFileExtension(t)+".tck" : out_path+"/"+removeFileExtension(t)+".vtk";
+
+        std::string filename = std::filesystem::path(t).filename().string();
+        auto out = out_path + "/" + removeFileExtension(filename) + ((tck)?".tck":".vtk");
+
         if (!skip && !parseForceOutput(out,force)) return;
     }
 
     for (auto& t : files) {
-        std::filesystem::path p(t);
 
-        auto out = (tck) ? out_path+"/"+removeFileExtension(t)+".tck" : out_path+"/"+removeFileExtension(t)+".vtk";
+        std::string filename = std::filesystem::path(t).filename().string();
+        auto out = out_path + "/" + removeFileExtension(filename) + ((tck)?".tck":".vtk");
 
         if (existsFile(out) && skip) {
-            disp(MSG_INFO, "Skipping %s -> %s", p.filename().c_str(),out.c_str());    
+            disp(MSG_INFO, "Skipping %s -> %s", filename.c_str(),out.c_str());    
         } else {
-            disp(MSG_INFO, "Processing %s -> %s", p.filename().c_str(),out.c_str());
-            decodeAndSave(t,out,!skip,model,batchSize);
+            disp(MSG_INFO, "Processing %s -> %s", filename.c_str(),out.c_str());
+            decodeAndSave(t,out,!skip,model,batchSize,resampleStepSize);
         }
     }
 
@@ -114,6 +118,8 @@ void autoencoder_decode(CLI::App* app)
      
     app->add_option("<output>",              out_path,           "Output path. Either a tractogram file (.vtk,.tck) or a folder.")
         ->required();
+
+    app->add_option("--resampleStepSize,-r", resampleStepSize,   "Resample step size. If no value is provided, no resampling is done, and the output streamlines will have the number of points determined by the model.");
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
     

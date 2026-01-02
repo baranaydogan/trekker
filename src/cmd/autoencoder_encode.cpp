@@ -22,6 +22,7 @@ namespace CMDARGS_AUTOENCODER_ENCODE {
     int  batchSize          = 512;
     bool useCPU             = false;
     bool skip               = false;
+    bool noResample         = false;
     
     int numberOfThreads     =  0;
     std::string verbose     = "info";
@@ -65,7 +66,7 @@ void run_autoencoder_encode()
     if (!model.isReady()) return;
 
     if (isFile) {
-        encodeAndSave(inp_path,out_path,!skip,model,batchSize);
+        encodeAndSave(inp_path,out_path,!skip,model,batchSize,!noResample);
         return;
     }
 
@@ -79,20 +80,20 @@ void run_autoencoder_encode()
     tractogramFiles.insert(tractogramFiles.end(),vtkFiles.begin(),vtkFiles.end());
 
     for (auto& t : tractogramFiles) {
-        auto out = out_path+"/"+removeFileExtension(t)+".bin";
+        std::string filename = std::filesystem::path(t).filename().string();
+        auto out = out_path+"/"+removeFileExtension(filename)+".bin";
         if (!skip && !parseForceOutput(out,force)) return;
     }
 
     for (auto& t : tractogramFiles) {
-        std::filesystem::path p(t);
-
-        auto out = out_path+"/"+removeFileExtension(t)+".bin";
+        std::string filename = std::filesystem::path(t).filename().string();
+        auto out = out_path+"/"+removeFileExtension(filename)+".bin";
 
         if (existsFile(out) && skip) {
-            disp(MSG_INFO, "Skipping %s -> %s", p.filename().c_str(),out.c_str());    
+            disp(MSG_INFO, "Skipping %s -> %s", std::filesystem::path(t).c_str(),out.c_str());    
         } else {
-            disp(MSG_INFO, "Processing %s -> %s", p.filename().c_str(),out.c_str());
-            encodeAndSave(t,out,!skip,model,batchSize);
+            disp(MSG_INFO, "Processing %s -> %s", std::filesystem::path(t).c_str(),out.c_str());
+            encodeAndSave(t,out,!skip,model,batchSize,!noResample);
         }
     }
 
@@ -113,6 +114,8 @@ void autoencoder_encode(CLI::App* app)
      
     app->add_option("<output>",              out_path,           "Output path. Either a file (.bin) or a folder.")
         ->required();
+
+    app->add_flag("--noResample, -r",        noResample,         "Do not resample the input tractograms.");
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
    
