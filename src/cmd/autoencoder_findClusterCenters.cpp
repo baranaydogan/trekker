@@ -1,5 +1,4 @@
 #include "cmd.h"
-#include "dMRI/tractography/autoencoder/streamlineAutoencoder_aux.h"
 
 using namespace NIBR;
 
@@ -78,7 +77,6 @@ void run_autoencoder_findClusterCenters()
     }
     
 
-    // Set model
     // Set model
     StreamlineAutoencoderDefinition modelDef;
     modelDef.moduleFile = std::get<0>(model_spec);
@@ -237,33 +235,21 @@ void run_autoencoder_findClusterCenters()
         return out;
     };
 
-
-    // Compute maxIteration if needed
-    if (randomize) {
-        if (maxIteration < 1) maxIteration = 1;
-    } else {
-        if (maxIteration < 1) maxIteration = std::ceil(float(totalCnt) / float(batchSize));    
-    }
-
-    // Do the clustering
-    std::vector<Eigen::VectorXf> clusterCenters;
-    
-    // Build an empty KD-Tree
-    PointCloud cloud;
-    typedef nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<float, PointCloud>,PointCloud,-1> KDTree;
-    KDTree kdtree(model.getLatDim(), cloud, nanoflann::KDTreeSingleIndexAdaptorParams( ((256/model.getLatDim()) > 10) ? 10 : (256/model.getLatDim()) ) ) ;
-    kdtree.buildIndex();
-
-    // Adjust maxDist based on model's distance scaling factor
-    float adjMaxDist = (maxDist/model.getDistScaler()) * (maxDist/model.getDistScaler());
-
-    disp(MSG_INFO,"Clustering...");
     int totRead = 0;
-    for (int iter = 0; iter < maxIteration; iter++) {
-        
-        // Get a batch
-        std::vector<Eigen::VectorXf> batch;
 
+    auto resetReaders = [&]() {
+        totRead = 0;
+        for (auto f : file) {
+            f->clear();
+            f->seekg(0, std::ios::beg);
+        }
+    };
+
+
+    auto getBatch = [&]() -> std::vector<Eigen::VectorXf> {
+
+        std::vector<Eigen::VectorXf> batch;
+        
         if (randomize) {
             int curTot = 0;
             while (curTot < batchSize) {
@@ -283,180 +269,62 @@ void run_autoencoder_findClusterCenters()
 
         disp(MSG_DETAIL,"Current batchSize: %d", batchSize);
 
-        // Shuffle the batch if needed
-        if (shuffle) std::shuffle(batch.begin(), batch.end(), rand.getGen());
+        return batch;
+    };
 
 
-        // Perform clustering operations on the batch
-        // This will be done in two steps
-        // Step 1. If a streamline is far from all existing cluster centers, keep it as "unassigned".
-        // Step 2. Within in batch, locally cluster all the "unassigned" streamlines, and form localClusterCenters.
-        // Step 3. Append localClusterCenters to clusterCenters
+    // Compute maxIteration if needed
+    if (randomize) {
+        if (maxIteration < 1) maxIteration = 1;
+    } else {
+        if (maxIteration < 1) maxIteration = std::ceil(float(totalCnt) / float(batchSize));    
+    }
 
-        // For efficiency split the unassigned streamlines into smaller batches of:
-        // 10000 streamlines in the first iteration when there will be many new clusters,
-        // and 1000 streamlines in the other iteration when there will be many existing clusters, and less new clusters.
+    // Adjust maxDist based on model's distance scaling factor
+    float adjMaxDist = (maxDist/model.getDistScaler()) * (maxDist/model.getDistScaler());
 
-        std::vector<Eigen::VectorXf> localClusterCenters;       // New clusters found in this batch.
-        
-        // Build an empty KD-Tree for local clusters
-        PointCloud localCloud;
-        typedef nanoflann::KDTreeSingleIndexAdaptor<nanoflann::L2_Simple_Adaptor<float, PointCloud>,PointCloud,-1> KDTree;
-        KDTree localKdtree(model.getLatDim(), localCloud, nanoflann::KDTreeSingleIndexAdaptorParams(10));
-        localKdtree.buildIndex();
+    // Clusterer
+    NIBR::Clusterer clusterer(adjMaxDist, miniBatchSize, shuffle);
 
-        std::vector<std::atomic<bool>> unassigned(batchSize);    // True if a streamline in the batch did not belong to any existing cluster
-        for (int i = 0; i < batchSize; ++i) unassigned[i] = false;
+    for (int clusteringStep = 1; clusteringStep <= 3; clusteringStep++) {
 
-        std::vector<size_t> unaInd;                              // Indices of the streamlines, which did not belong to any existing cluster
-        std::vector<Eigen::VectorXf> unassignedClusterCenters;   // Clusters of the unassigned streamlines that were not clusered within a batch
-        size_t taskOffset = 0;
+        switch (clusteringStep) {
+            case 1:
+                disp(MSG_INFO,"Starting clustering pass 1: Discovery...");
+                clusterer.setMode(NIBR::Clusterer::Mode::DISCOVERY);
+                break;
+            case 2:
+                disp(MSG_INFO,"Starting clustering pass 2: Refinement...");
+                clusterer.setMode(NIBR::Clusterer::Mode::REFINEMENT);
+                break;
+            case 3:
+                disp(MSG_INFO,"Starting clustering pass 3: Coverage...");
+                clusterer.setMode(NIBR::Clusterer::Mode::COVERAGE);
+                break;
+        }
 
-        auto addToGlobalCluster = [&](NIBR::MT::TASK task) -> void {
+        resetReaders();
+        for (int iter = 0; iter < maxIteration; iter++) {
+            auto batch = getBatch();
+            clusterer.process(batch);
+            disp(MSG_DETAIL,"Iteration %d", iter);
+        }
+        clusterer.updateCenters();
 
-            if (!clusterCenters.empty()) {
-                size_t closestCenterIndex;
-                float  squaredDistToClosestClusterCenter;
-
-                nanoflann::KNNResultSet<float> resultSet1(1);
-                resultSet1.init(&closestCenterIndex, &squaredDistToClosestClusterCenter);
-                kdtree.findNeighbors(resultSet1, batch[task.no].data(),             nanoflann::SearchParameters());
-                if (squaredDistToClosestClusterCenter < adjMaxDist) return;
-
-                if(model.getAeType() == NIBR::SAE_1D) {
-                    nanoflann::KNNResultSet<float> resultSet2(1);
-                    resultSet2.init(&closestCenterIndex, &squaredDistToClosestClusterCenter);
-                    kdtree.findNeighbors(resultSet2, batch[task.no].data()+model.getLatDim(), nanoflann::SearchParameters());
-                    if (squaredDistToClosestClusterCenter < adjMaxDist) return;
-                }
-            }
-
-            unassigned[task.no].store(true);
-
-        };
-
-        std::mutex mx;
-
-        auto addToLocalCluster = [&](NIBR::MT::TASK task) -> void {
-
-            size_t rInd = unaInd[task.no+taskOffset];
-
-            if (!localClusterCenters.empty()) {
-                size_t closestCenterIndex;
-                float  squaredDistToClosestClusterCenter;
-
-                nanoflann::KNNResultSet<float> resultSet1(1);
-                resultSet1.init(&closestCenterIndex, &squaredDistToClosestClusterCenter);
-                localKdtree.findNeighbors(resultSet1, batch[rInd].data(),    nanoflann::SearchParameters());
-                if (squaredDistToClosestClusterCenter < adjMaxDist) return;
-
-                if(model.getAeType() == NIBR::SAE_1D) {
-                    nanoflann::KNNResultSet<float> resultSet2(1);
-                    resultSet2.init(&closestCenterIndex, &squaredDistToClosestClusterCenter);
-                    localKdtree.findNeighbors(resultSet2, batch[rInd].data()+model.getLatDim(), nanoflann::SearchParameters());
-                    if (squaredDistToClosestClusterCenter < adjMaxDist) return;
-                }
-            }
-
-            {
-                mx.lock();
-
-                for (size_t ind = 0; ind < unassignedClusterCenters.size(); ind++) {
-
-                    float sum1 = 0;
-                    float sum2 = 0;
-
-                    for (int i = 0; i < model.getLatDim(); i++) {
-                        float d1 = (batch[rInd][i] - unassignedClusterCenters[ind][i]);
-                        sum1    += d1 * d1;
-                        if(model.getAeType() == NIBR::SAE_1D) {
-                            float d2 = (batch[rInd][i] - unassignedClusterCenters[ind][i + model.getLatDim()]);
-                            sum2    += d2 * d2;
-                        }
-                        
-                    }
-
-                    if (std::min(sum1,sum2) < adjMaxDist) {
-                        mx.unlock();
-                        return;
-                    }
-                }
-
-                unassignedClusterCenters.push_back(batch[rInd]);
-                mx.unlock();
-                return;                
-            }   
-
-        };
-
-
-        // Add the newly found localClusterCenters in the global clusterCenters
-        auto doUnassigned = [&]() -> int {
-
-            unaInd.clear();
-
-            for (size_t r = 0; r < unassigned.size(); r++) {
-                if (unassigned[r]) unaInd.push_back(r);
-            }
-            int unaCnt     = unaInd.size();
-
-            int splitSize;
-            if      (unaCnt <= 100000)  splitSize = 1000;
-            else if (unaCnt <= 1000000) splitSize = 10000;
-            else                        splitSize = 100000;
-
-            taskOffset     = 0;
-            int begInd     = 0;
-            int endInd     = 0;
-            int splitCnt   = (unaCnt / splitSize < 1) ? unaCnt : unaCnt/splitSize;
-            int curSplitNo = 0;
-            std::string preamble = "\033[1;32mNIBRARY::INFO: \033[0;32m";
-            if (NIBR::VERBOSE()>=VERBOSE_INFO) {std::cout << preamble << "Clustering unassigned streamlines " << ": 0%" << "\033[0m" << '\r' << std::flush;}
-            float progressScaler = 100.0f/float(splitCnt);                
-            while (endInd != unaCnt) {
-                begInd = endInd;
-                endInd = ((begInd + splitSize) <= unaCnt) ? (begInd + splitSize) : unaCnt;
-                int curSplitSize = endInd - begInd;
-                NIBR::MT::MTRUN(curSplitSize, addToLocalCluster);
-                localClusterCenters.insert(localClusterCenters.end(), unassignedClusterCenters.begin(), unassignedClusterCenters.end());
-                localCloud.points = localClusterCenters;
-                localKdtree.buildIndex();
-                unassignedClusterCenters.clear();
-                taskOffset += curSplitSize;
-                if (NIBR::VERBOSE()>=VERBOSE_INFO) {std::cout << "\r\033[K" << std::flush;}
-                if (NIBR::VERBOSE()>=VERBOSE_INFO) {std::cout << preamble << "Clustering unassigned streamlines: " << std::fixed << std::setprecision(2) << (++curSplitNo)*progressScaler << "%" << "\033[0m" << std::flush;}
-            }
-            if (NIBR::VERBOSE()>=VERBOSE_INFO) {std::cout << "\r\033[K" << preamble << "Clustering unassigned streamlines: 100%" << std::endl;}
-
-            return unaCnt;
-
-        }; 
-
-        
-        // Assign streamlines into existing clusters, and find "unassigned" streamlines, which were not assinged to any cluster
-        NIBR::MT::MTRUN( batchSize, "Assigning clusters " + to_string_with_precision(iter+1,0) + " / " + to_string_with_precision(maxIteration,0), addToGlobalCluster);
-
-        // Find localClusterCenters that are the cluster centers of the "unassigned" streamlines, 
-        int unassignedCnt = doUnassigned();
-
-        // Append the localClusterCenters to global clusterCenters
-        clusterCenters.insert(clusterCenters.end(), localClusterCenters.begin(), localClusterCenters.end());
-        
-        // Update the global KD-tree
-        cloud.points = clusterCenters;
-        kdtree.buildIndex();
-
-        disp(MSG_INFO,"Unassigned streamlines: %d - New clusters found: %d - Total clusters: %d", unassignedCnt, localClusterCenters.size(), clusterCenters.size());
+        if (clusteringStep == 1) {
+            disp(MSG_INFO,"Initial centers count: %d", clusterer.getClusterCenterCount());
+        }
 
     }
-    disp(MSG_INFO,"Done");
+    disp(MSG_INFO,"Clustering complete. Final centers count: %d", clusterer.getClusterCenterCount());
+
+    auto clusterCenters = clusterer.getClusterCenters();
 
     // Close all the files
     for (auto f : file) {
         f->close();
         delete f;
     }
-
 
     // Open binary file for writing the latent representation of the cluster centers
     std::ofstream ofs(out_path, std::ios::binary);
