@@ -23,7 +23,6 @@ namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
     int    maxIteration     = 0;
 
     int    batchSize        = 1000000;
-    int    miniBatchSize    = 1000;
     bool   randomize        = false;
     bool   shuffle          = false;
     bool   useCPU           = false;
@@ -63,16 +62,6 @@ void run_autoencoder_findClusterCenters()
     // Check input limits
     if (batchSize < 1) {
         disp(MSG_ERROR,"Minimum batchSize is 1");
-        return;
-    }
-
-    if (miniBatchSize < 1) {
-        disp(MSG_ERROR,"Minimum miniBatchSize is 1");
-        return;
-    }
-
-    if (miniBatchSize > batchSize) {
-        disp(MSG_ERROR,"Max miniBatchSize is batchSize");
         return;
     }
     
@@ -283,8 +272,10 @@ void run_autoencoder_findClusterCenters()
     // Adjust maxDist based on model's distance scaling factor
     float adjMaxDist = (maxDist/model.getDistScaler()) * (maxDist/model.getDistScaler());
 
+    int initialBatchSize = batchSize;
+
     // Clusterer
-    NIBR::Clusterer clusterer(adjMaxDist, miniBatchSize, shuffle);
+    NIBR::Clusterer clusterer(model.getLatDim(), adjMaxDist, shuffle);
 
     for (int clusteringStep = 1; clusteringStep <= 3; clusteringStep++) {
 
@@ -304,6 +295,8 @@ void run_autoencoder_findClusterCenters()
         }
 
         resetReaders();
+        batchSize = initialBatchSize; 
+        
         for (int iter = 0; iter < maxIteration; iter++) {
             auto batch = getBatch();
             clusterer.process(batch);
@@ -368,7 +361,6 @@ void autoencoder_findClusterCenters(CLI::App* app)
     app->add_flag("--shuffle, -s",           shuffle,            "Shuffles streamlines within batches that leads to different cluster centers at each run.");
     
     app->add_flag("--randomize, -r",         randomize,          "Cluster using randomized batches instead of the default, regularly fetched, batches.");
-    app->add_option("--miniBatchSize",       miniBatchSize,      "When using random batches, each batch is split into mini batches fetched contigously from a single file, miniBatchSize sets that value. Default: 1000");
 
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
 
