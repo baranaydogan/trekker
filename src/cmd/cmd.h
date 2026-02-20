@@ -10,6 +10,8 @@ void autoencoder_decode(CLI::App* app);
 void autoencoder_encode(CLI::App* app);
 void autoencoder_findClusterCenters(CLI::App* app);
 void autoencoder_modelTest(CLI::App* app);
+void autoencoder_matcher(CLI::App* app);
+void autoencoder_matcherSelect(CLI::App* app);
 #endif
 void convert(CLI::App* app);
 void diff(CLI::App* app);
@@ -31,3 +33,6 @@ void track(CLI::App* app);
 void track2img(CLI::App* app);
 void track2surf(CLI::App* app);
 void transform(CLI::App* app);
+
+void leftMostStreamlines(CLI::App* app);
+void longestStreamlines(CLI::App* app);

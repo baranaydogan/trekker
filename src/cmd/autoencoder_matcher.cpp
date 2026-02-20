@@ -1,0 +1,335 @@
+#include "base/fileOperations.h"
+#include "base/verbose.h"
+#include "cmd.h"
+#include "dMRI/tractography/io/tractogramReader.h"
+#include "dMRI/tractography/tractogram.h"
+#include "dMRI/tractography/utility/streamline_operators.h"
+#include "math/pointCloud.h"
+#include <chrono>
+#include <limits>
+#include <string>
+
+using namespace NIBR;
+
+// struct StreamlineAutoencoderDefinition {
+//     std::string  moduleFile; // Path to the torch script module
+//     ModelType    aeType;     // Model type
+//     int          inpDim;     // Input dimension
+//     int          latDim;     // Latent dimension
+//     int          finDim;     // FINSR dimension
+//     torch::Dtype dType;      // Data type
+//     double       distScaler; // Scaling factor to match real-space distance (this value can be obtained with the modelTest command)
+// };
+
+namespace CMDARGS_AUTOENCODER_MATCHER {
+
+    std::string  inp_path1;
+    std::string  inp_path2;
+    
+    std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
+
+    int  batchSize          = 512;
+    bool useCPU             = false;
+    
+    int numberOfThreads     =  0;
+    std::string verbose     = "info";
+    bool force              = false;
+
+    size_t amount           = 0;
+    size_t filedim          = 0;
+    size_t findim           = 0;
+    std::string matrix_type = "rigid";
+
+    bool shuffle_l2         = false;
+    int stopIterStreak      = std::numeric_limits<int>::max();
+    int iterAmount          = 500;
+    int sampleSize          = 30;
+    float distanceThreshold = 0.01;
+    int knnk                = 10;
+    int icpIters            = 1;
+    std::string outputFname = "";
+
+    std::string vtk1        = "";
+    std::string vtk2        = "";
+
+    size_t refStreamlineId  = 42;
+    std::string outputTransform = "";
+
+    std::string matrixBinary = "";
+    bool skipWorseICP = false;
+
+    std::string outputColoredFilename = "";
+
+
+
+}
+
+using namespace CMDARGS_AUTOENCODER_MATCHER;
+
+
+Eigen::MatrixXf vectorToEigenMatrix(const std::vector<std::vector<float>> &vec) {
+    size_t rows = vec.size();
+    size_t cols = vec[0].size();
+    Eigen::MatrixXf mat(rows, cols);
+    for (size_t i = 0; i < rows; ++i) {
+        for (size_t j = 0; j < cols; ++j) {
+            mat(i, j) = vec[i][j];
+        }
+    }
+    return mat;
+}
+
+std::vector<int> checkUniqueMatch(const std::vector<int> &matchVector, size_t amount) {
+    std::vector<int> nonUniques;
+
+    std::vector<bool> seen(amount+1, false);
+
+    for (int x : matchVector) {
+        if (seen[x])
+            nonUniques.push_back(x);
+        else
+            seen[x] = true;
+    }
+
+    return nonUniques;
+}
+
+void run_autoencoder_matcher()
+{
+
+    parseCommon(numberOfThreads,verbose);
+
+    LatentTransformer transformer(inp_path1, inp_path2, amount, filedim, findim);
+
+    std::vector<int> streamlines_matches;
+    std::vector<float> streamlines_matches_dist;
+
+
+    std::cout << "matrix binary: " << matrixBinary << std::endl;
+
+    if(matrixBinary != "") {
+        disp(MSG_INFO, "Matrix binary given.");
+        auto matrixVector = transformer.loadTransformFromFile(matrixBinary, findim + 1);
+        auto streamlines_matches_tuple = transformer.matchStreamlines(matrixVector);
+        streamlines_matches = std::get<0>(streamlines_matches_tuple);
+        streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
+    } else {
+
+        std::vector<std::vector<float>> l1_all_knn;
+        std::vector<std::vector<float>> l2_all_knn;
+
+        auto startknn = std::chrono::high_resolution_clock::now();
+
+        std::cout << "starting precompute knn" << std::endl;
+
+        transformer.buildKDtrees();
+
+        for(size_t i = 0; i < amount; ++i) {
+            auto l1_knn = transformer.getkNN_l1(knnk, i);
+            l1_all_knn.push_back(l1_knn);
+        }
+        transformer.l1_knn = l1_all_knn;
+        std::vector<std::vector<float>>().swap(l1_all_knn);
+
+        for(size_t i = 0; i < amount; ++i) {
+            auto l2_knn = transformer.getkNN_l2(knnk, i);
+            l2_all_knn.push_back(l2_knn);
+        }
+        transformer.l2_knn = l2_all_knn;
+        std::vector<std::vector<float>>().swap(l2_all_knn);
+        transformer.usePrecomputedKNN = true;
+
+        auto endknn = std::chrono::high_resolution_clock::now();
+
+        auto int_s = std::chrono::duration_cast<std::chrono::seconds>(endknn - startknn);
+
+        std::cout << "knn exec time: " << int_s.count() << std::endl;
+
+        
+        
+        matchStreamlineOpts theseOpts;
+        theseOpts.maxIters = iterAmount;
+        theseOpts.thresh = distanceThreshold;
+        theseOpts.icpIters = icpIters;
+        theseOpts.outputTransform = outputTransform;
+        theseOpts.skipWorseICP = skipWorseICP;
+
+        std::cout << "starting matcher" << std::endl;
+        auto streamlines_matches_tuple = transformer.matchStreamlines(theseOpts);
+        std::cout << "matcher retunred " << std::endl;
+
+        
+        streamlines_matches = std::get<0>(streamlines_matches_tuple);
+        streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
+        auto foundTransform = std::get<2>(streamlines_matches_tuple);
+        if(!foundTransform)
+            return;
+
+        std::cout << streamlines_matches_dist << std::endl;
+        std::cout << "dist size: " << streamlines_matches_dist.size() << std::endl;
+
+        auto dupes = checkUniqueMatch(streamlines_matches, amount);
+
+        std::cout << "checked uniqeues" << std::endl;
+
+        std::ofstream out_idx(outputFname);
+        if (!out_idx) {
+            disp(MSG_ERROR, "Error opening idx file for writing");
+            return;
+        }
+        for (int v : streamlines_matches) {
+            out_idx << v << '\n';
+        }
+
+        out_idx.close();
+
+    }
+
+    if(vtk1 != "" && vtk2 != "") {
+        std::cout << "Adding color to matches" << std::endl;
+
+        NIBR::TractogramReader trac1(vtk1, false); //input
+        NIBR::TractogramReader trac2(vtk2, false); //ref
+
+        size_t slineamount_ref = trac2.getNumberOfStreamlines();
+        size_t slineamount_inp = trac1.getNumberOfStreamlines();
+
+        size_t slineamount = std::min(slineamount_inp, slineamount_ref);
+        
+        if(slineamount_inp != slineamount_ref)
+            NIBR::disp(MSG_WARN, "Tractograms do not have the same amount of streamlines.");
+
+
+        NIBR::Tractogram outputTrac1 = trac1.getTractogram();
+        NIBR::Tractogram outputTrac2 = trac2.getTractogram();
+
+
+        NIBR::Streamline refStreamline = outputTrac2[refStreamlineId];
+        std::vector<float> distances;
+        distances.push_back(0.0f);
+
+        for(size_t i = 1; i < slineamount; ++i) {
+            auto thisStreamline = outputTrac2[i];
+            auto thisDist = NIBR::getHausdorffDistance(refStreamline, thisStreamline);
+            distances.push_back(thisDist);
+        }
+
+        float** colors_f_1 = new float*[slineamount];
+        float** colors_f_2 = new float*[slineamount];
+        std::vector<Point3D> colors;
+        std::vector<Point3D> colors_match;
+
+        for(size_t i = 0; i < slineamount; ++i) {
+            colors.push_back({30.0f*distances[i], 0.0f, 0.0f});
+            colors_match.push_back({0.0f, 0.0f, 0.0f});
+        }
+
+        for(size_t i = 0; i < slineamount; ++i) {
+            colors_match[i] = {30.0f*distances[streamlines_matches[i]], 0.0f, 0.0f};
+        }
+
+        std::cout << "colors done" << std::endl;
+
+        for (std::size_t l = 0; l < colors.size(); l++) {
+            colors_f_1[l]    = new float[3];
+            colors_f_1[l][0] = colors[l][0];
+            colors_f_1[l][1] = colors[l][1];
+            colors_f_1[l][2] = colors[l][2];
+        }
+
+        for (std::size_t l = 0; l < colors_match.size(); l++) {
+            colors_f_2[l]    = new float[3];
+            colors_f_2[l][0] = colors_match[l][0];
+            colors_f_2[l][1] = colors_match[l][1];
+            colors_f_2[l][2] = colors_match[l][2];
+        }
+
+        std::cout << "colors_f done" << std::endl;
+
+        TractogramField streamlineColors1;
+        streamlineColors1.owner      = STREAMLINE_OWNER;
+        streamlineColors1.name       = "MATCH";
+        streamlineColors1.datatype   = FLOAT32_DT;
+        streamlineColors1.dimension  = 3;
+        streamlineColors1.data       = reinterpret_cast<void*>(colors_f_1);
+
+        TractogramField streamlineColors2;
+        streamlineColors2.owner      = STREAMLINE_OWNER;
+        streamlineColors2.name       = "MATCH";
+        streamlineColors2.datatype   = FLOAT32_DT;
+        streamlineColors2.dimension  = 3;
+        streamlineColors2.data       = reinterpret_cast<void*>(colors_f_2);
+
+        std::vector<NIBR::TractogramField> ref_fields;
+        ref_fields.push_back(streamlineColors1);
+
+        std::vector<NIBR::TractogramField> inp_fields;
+        inp_fields.push_back(streamlineColors2);
+
+        std::string outputFileName = "";
+
+        if(matrixBinary == "" && outputColoredFilename == "") {
+            outputFileName = "colored_" + std::to_string(icpIters) + "_" + std::to_string(iterAmount) + "_" + std::to_string(knnk) + "_" + std::to_string(distanceThreshold);
+        } else if(outputColoredFilename != "") {
+            outputFileName = removeFileExtension(outputColoredFilename);
+        } else if(matrixBinary != "" && outputColoredFilename == "") {
+            std::filesystem::path p(matrixBinary);
+            outputFileName = "transformed_by_" + p.stem().string();
+        }
+
+        
+
+        writeTractogram(outputFileName+"_reference.vtk", outputTrac2, ref_fields);
+        writeTractogram(outputFileName+"_input.vtk", outputTrac1, inp_fields);
+
+    }
+
+    return;
+}
+  
+  
+void autoencoder_matcher(CLI::App* app) 
+{  
+    app->description("Finds a transformation matrix to transfrom the input encoded tractogram to the reference tractogram.");
+
+    app->add_option("<input_bin1>",    inp_path1,           "Input latent tractogram.")
+        ->required();
+
+    app->add_option("<input_bin2>",    inp_path2,           "Reference latent tractogram.")
+        ->required();
+
+    app->add_option("<input_amount>",    amount,           "Amount of streamlines")
+        ->required();
+
+    app->add_option("<input_filedim>",    filedim,           "How many values per streamline in the file")
+        ->required();
+    
+    app->add_option("<input_findim>",    findim,           "How many values to read from the file per streamline")
+        ->required();
+    
+    app->add_option("<output_file>", outputFname, "Output txt filename.")
+        ->required();
+
+    app->add_option("--outputTransform", outputTransform, "Write a binary file of the final transform to disk.");
+
+    app->add_option("--type", matrix_type, "Either rigid or affine. Default rigid.");
+    
+    app->add_option("--stopIter", stopIterStreak, "Stops iterating if results haven't improved after this many iterations. Default max int.");
+    app->add_option("--iter", iterAmount, "Amount of iteration loops to do. Default 500.");
+    app->add_option("--sampleSize", sampleSize, "Amount of samples used per iteration. Default 30.");
+    app->add_option("--distanceThreshold", distanceThreshold, "Threshold to consider lines as being the same. Default 0.01.");
+    app->add_option("--knnk", knnk, "How many neighbors are used for the distance spectra. Default 10.");
+    app->add_option("--icp", icpIters, "How many icp iterations. Default 1.");
+    app->add_option("--vtk1", vtk1, "Vtk file of the input tractogram. Used for coloring.");
+    app->add_option("--vtk2", vtk2, "Vtk file of the reference tractogram. Used for coloring.");
+    app->add_option("--outputColoredFilename", outputColoredFilename, "Custom output name to the colored output tractograms. If not provided name will be generated from other variables.");
+    app->add_option("--refStreamline", refStreamlineId, "Streamline id which is used as the reference in coloring. Default 42.");
+    app->add_flag("--skipWorseICP", skipWorseICP, "Only apply ICP transforms if the amount of inliers is better.");
+
+    app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
+
+    app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
+    app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
+    app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
+    app->callback(run_autoencoder_matcher);
+} 
