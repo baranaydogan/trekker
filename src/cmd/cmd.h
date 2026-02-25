@@ -34,5 +34,4 @@ void track2img(CLI::App* app);
 void track2surf(CLI::App* app);
 void transform(CLI::App* app);
 
-void leftMostStreamlines(CLI::App* app);
-void longestStreamlines(CLI::App* app);
+void funStreamlineFilter(CLI::App* app);

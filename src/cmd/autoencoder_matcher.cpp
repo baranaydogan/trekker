@@ -104,9 +104,6 @@ void run_autoencoder_matcher()
     std::vector<int> streamlines_matches;
     std::vector<float> streamlines_matches_dist;
 
-
-    std::cout << "matrix binary: " << matrixBinary << std::endl;
-
     if(matrixBinary != "") {
         disp(MSG_INFO, "Matrix binary given.");
         auto matrixVector = transformer.loadTransformFromFile(matrixBinary, findim + 1);
@@ -117,10 +114,6 @@ void run_autoencoder_matcher()
 
         std::vector<std::vector<float>> l1_all_knn;
         std::vector<std::vector<float>> l2_all_knn;
-
-        auto startknn = std::chrono::high_resolution_clock::now();
-
-        std::cout << "starting precompute knn" << std::endl;
 
         transformer.buildKDtrees();
 
@@ -139,12 +132,6 @@ void run_autoencoder_matcher()
         std::vector<std::vector<float>>().swap(l2_all_knn);
         transformer.usePrecomputedKNN = true;
 
-        auto endknn = std::chrono::high_resolution_clock::now();
-
-        auto int_s = std::chrono::duration_cast<std::chrono::seconds>(endknn - startknn);
-
-        std::cout << "knn exec time: " << int_s.count() << std::endl;
-
         
         
         matchStreamlineOpts theseOpts;
@@ -154,9 +141,7 @@ void run_autoencoder_matcher()
         theseOpts.outputTransform = outputTransform;
         theseOpts.skipWorseICP = skipWorseICP;
 
-        std::cout << "starting matcher" << std::endl;
         auto streamlines_matches_tuple = transformer.matchStreamlines(theseOpts);
-        std::cout << "matcher retunred " << std::endl;
 
         
         streamlines_matches = std::get<0>(streamlines_matches_tuple);
@@ -165,12 +150,7 @@ void run_autoencoder_matcher()
         if(!foundTransform)
             return;
 
-        std::cout << streamlines_matches_dist << std::endl;
-        std::cout << "dist size: " << streamlines_matches_dist.size() << std::endl;
-
         auto dupes = checkUniqueMatch(streamlines_matches, amount);
-
-        std::cout << "checked uniqeues" << std::endl;
 
         std::ofstream out_idx(outputFname);
         if (!out_idx) {
@@ -186,7 +166,6 @@ void run_autoencoder_matcher()
     }
 
     if(vtk1 != "" && vtk2 != "") {
-        std::cout << "Adding color to matches" << std::endl;
 
         NIBR::TractogramReader trac1(vtk1, false); //input
         NIBR::TractogramReader trac2(vtk2, false); //ref
@@ -228,8 +207,6 @@ void run_autoencoder_matcher()
             colors_match[i] = {30.0f*distances[streamlines_matches[i]], 0.0f, 0.0f};
         }
 
-        std::cout << "colors done" << std::endl;
-
         for (std::size_t l = 0; l < colors.size(); l++) {
             colors_f_1[l]    = new float[3];
             colors_f_1[l][0] = colors[l][0];
@@ -243,8 +220,6 @@ void run_autoencoder_matcher()
             colors_f_2[l][1] = colors_match[l][1];
             colors_f_2[l][2] = colors_match[l][2];
         }
-
-        std::cout << "colors_f done" << std::endl;
 
         TractogramField streamlineColors1;
         streamlineColors1.owner      = STREAMLINE_OWNER;
@@ -279,6 +254,7 @@ void run_autoencoder_matcher()
 
         
 
+        disp(MSG_INFO, "Writing colored output tractograms.");
         writeTractogram(outputFileName+"_reference.vtk", outputTrac2, ref_fields);
         writeTractogram(outputFileName+"_input.vtk", outputTrac1, inp_fields);
 
