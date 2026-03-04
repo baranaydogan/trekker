@@ -250,6 +250,7 @@ void run_autoencoder_findClusterCenters()
     std::vector<Eigen::VectorXf> clusterCenters;
 
     if (return_medoid) {
+        /*
         std::vector<size_t> cumulativeIndicesOfMedoids = clusterer.getClusterMedoids();
         disp(MSG_DETAIL,"Medoids count: %d", cumulativeIndicesOfMedoids.size());
 
@@ -281,6 +282,7 @@ void run_autoencoder_findClusterCenters()
             
             currRead += batch.size();
         }
+        */
     } else {
         clusterCenters = clusterer.getClusterCenters();
     }
