@@ -59,8 +59,9 @@ namespace CMDARGS_AUTOENCODER_MATCHER {
     bool skipWorseICP = false;
 
     std::string outputColoredFilename = "";
+    bool guessInitialTransform = false;
 
-
+    size_t stopAtInliers = std::numeric_limits<size_t>::max();
 
 }
 
@@ -100,6 +101,7 @@ void run_autoencoder_matcher()
     parseCommon(numberOfThreads,verbose);
 
     LatentTransformer transformer(inp_path1, inp_path2, amount, filedim, findim);
+    
 
     std::vector<int> streamlines_matches;
     std::vector<float> streamlines_matches_dist;
@@ -140,6 +142,8 @@ void run_autoencoder_matcher()
         theseOpts.icpIters = icpIters;
         theseOpts.outputTransform = outputTransform;
         theseOpts.skipWorseICP = skipWorseICP;
+        theseOpts.guessInitialTranslation = guessInitialTransform;
+        theseOpts.stopAtInliers = std::min(amount, stopAtInliers);
 
         auto streamlines_matches_tuple = transformer.matchStreamlines(theseOpts);
 
@@ -300,9 +304,11 @@ void autoencoder_matcher(CLI::App* app)
     app->add_option("--vtk2", vtk2, "Vtk file of the reference tractogram. Used for coloring.");
     app->add_option("--outputColoredFilename", outputColoredFilename, "Custom output name to the colored output tractograms. If not provided name will be generated from other variables.");
     app->add_option("--refStreamline", refStreamlineId, "Streamline id which is used as the reference in coloring. Default 42.");
-    app->add_flag("--skipWorseICP", skipWorseICP, "Only apply ICP transforms if the amount of inliers is better.");
+    app->add_flag("--skipWorseICP", skipWorseICP, "Only apply ICP transforms if the amount of inliers is better. Default false.");
+    app->add_option("--stopAtInliers", stopAtInliers, "Stops the ICP loop after finding this many inliers. Default streamline amount.");
 
     app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
+    app->add_flag("--guessInitialTranslation", guessInitialTransform, "Guess the translation of the transformation by using centroids of the input latent tractograms. Default false.");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
