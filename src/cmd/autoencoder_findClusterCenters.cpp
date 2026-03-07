@@ -16,11 +16,12 @@ namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
 
     std::string  inp_path;
     std::string  out_path;
-    bool         return_medoid = false;
+    bool         return_closest = false;
 
     std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
 
     float  maxDist;
+    float  distScaler;
     int    maxIteration     = 0;
 
     int    batchSize        = 1000000;
@@ -74,7 +75,7 @@ void run_autoencoder_findClusterCenters()
     modelDef.finDim     = std::get<3>(model_spec);
     modelDef.dType      = to_dType(std::get<4>(model_spec));
     modelDef.aeType     = (modelDef.finDim == 0) ? ModelType::SAE_1D : ModelType::SAE_FINSR;
-    modelDef.distScaler = 1.0;
+    modelDef.distScaler = distScaler;
 
     StreamlineAutoencoder model = StreamlineAutoencoder(modelDef, useCPU);
     if (!model.isReady()) return;
@@ -167,8 +168,9 @@ void run_autoencoder_findClusterCenters()
         }
     };
 
+    int dim = (model.getAeType() == ModelType::SAE_FINSR) ? model.getFinDim() : latDimMultiplier * model.getLatDim();
 
-    auto getBatch = [&](bool returnMedoids) -> std::vector<Eigen::VectorXf> {
+    auto getBatch = [&]() -> std::vector<Eigen::VectorXf> {
         disp(MSG_DETAIL,"Getting batch of size %d ...", batchSize);
 
         std::vector<Eigen::VectorXf> batch;
@@ -180,13 +182,6 @@ void run_autoencoder_findClusterCenters()
 
             std::vector<float> fileBatch(streamlinesToRead * latDimMultiplier * model.getLatDim());
             file[i]->read(reinterpret_cast<char*>(fileBatch.data()), sizeof(float) * latDimMultiplier * model.getLatDim() * streamlinesToRead);
-
-            int dim;
-            if (returnMedoids) {
-                dim = latDimMultiplier * model.getLatDim();
-            } else {
-                dim = (model.getAeType() == ModelType::SAE_FINSR) ? model.getFinDim() : latDimMultiplier * model.getLatDim();
-            }
 
             for (int s = 0; s < streamlinesToRead; s++) {
                 Eigen::VectorXf eigenVec = Eigen::VectorXf::Map(fileBatch.data() + s * latDimMultiplier * model.getLatDim(), dim);
@@ -205,89 +200,85 @@ void run_autoencoder_findClusterCenters()
     if (maxIteration < 1) maxIteration = std::ceil(float(totalCnt) / float(batchSize));    
 
     // Adjust maxDist based on model's distance scaling factor
-    float adjMaxDist = (maxDist/model.getDistScaler()) * (maxDist/model.getDistScaler());
+    float adjMaxDist = maxDist / distScaler;
 
     int initialBatchSize = batchSize;
 
     // Clusterer
-    NIBR::Clusterer clusterer(model.getLatDim(), adjMaxDist, shuffle);
+    NIBR::Clusterer clusterer(dim, adjMaxDist, shuffle);
 
-    for (int clusteringStep = 1; clusteringStep <= 3; clusteringStep++) {
-
-        switch (clusteringStep) {
-            case 1:
-                disp(MSG_INFO,"Starting clustering pass 1: Discovery...");
-                clusterer.setMode(NIBR::Clusterer::Mode::DISCOVERY);
-                break;
-            case 2:
-                disp(MSG_INFO,"Starting clustering pass 2: Refinement...");
-                clusterer.setMode(NIBR::Clusterer::Mode::REFINEMENT);
-                break;
-            case 3:
-                disp(MSG_INFO,"Starting clustering pass 3: Coverage...");
-                clusterer.setMode(NIBR::Clusterer::Mode::COVERAGE);
-                break;
-        }
-
-        resetReaders();
-        batchSize = initialBatchSize; 
-        
-        for (int iter = 0; iter < maxIteration; iter++) {
-            auto batch = getBatch(false);
-            clusterer.process(batch);
-            disp(MSG_DETAIL,"Iteration %d", iter);
-        }
-        clusterer.updateCenters();
-
-        if (clusteringStep == 1) {
-            disp(MSG_INFO,"Initial centers count: %d", clusterer.getClusterCenterCount());
-        }
-
+    resetReaders();
+    batchSize = initialBatchSize; 
+    
+    for (int iter = 0; iter < maxIteration; iter++) {
+        auto batch = getBatch();
+        clusterer.process(batch);
+        disp(MSG_DETAIL,"Iteration %d", iter);
     }
-    disp(MSG_INFO,"Clustering complete. Final centers count: %d", clusterer.getClusterCenterCount());
+    disp(MSG_INFO,"Finalizing cluster centers...");
+    clusterer.updateCenters();
+
+    disp(MSG_INFO,"Clustering complete. Final cluster center count: %d", clusterer.getClusterCenterCount());
 
     // Prepare output
-    std::vector<Eigen::VectorXf> clusterCenters;
+    std::vector<Eigen::VectorXf> clusterCenters = clusterer.getClusterCenters();
 
-    if (return_medoid) {
-        /*
-        std::vector<size_t> cumulativeIndicesOfMedoids = clusterer.getClusterMedoids();
-        disp(MSG_DETAIL,"Medoids count: %d", cumulativeIndicesOfMedoids.size());
+    if (return_closest) {
 
-        clusterCenters.resize(cumulativeIndicesOfMedoids.size());
+        disp(MSG_INFO, "Finding closest streamlines for %zu clusters...", clusterCenters.size());
 
-        std::map<size_t, std::vector<size_t>> medoidMap;
-        size_t maxIdx = 0;
-        for (size_t i = 0; i < cumulativeIndicesOfMedoids.size(); ++i) {
-            if (cumulativeIndicesOfMedoids[i] > maxIdx) maxIdx = cumulativeIndicesOfMedoids[i];
-            medoidMap[cumulativeIndicesOfMedoids[i] % totalCnt].push_back(i);
-        }
+        std::vector<int>    closestStreamlineIdx(clusterCenters.size(), -1);
+        std::vector<float>  closestStreamlineDst(clusterCenters.size(), std::numeric_limits<float>::max());
 
         resetReaders();
-        batchSize = initialBatchSize;
+        batchSize       = initialBatchSize;
 
         int currRead = 0;
+        
         for (int iter = 0; iter < maxIteration; iter++) {
-            auto batch = getBatch(true);
+            
+            auto batch = getBatch(); 
             
             for (size_t i = 0; i < batch.size(); ++i) {
-                size_t globalIndex = currRead + i;
-                if (medoidMap.count(globalIndex)) {
-                    // disp(MSG_DEBUG, "Found medoid for globalIndex %d", globalIndex);
-                    for (size_t centerIdx : medoidMap[globalIndex]) {
-                        clusterCenters[centerIdx] = batch[i];
-                    }
+                                                
+                auto [centerIdx, sqDist] = clusterer.assign(batch[i]);
+                
+                if (centerIdx != -1 && sqDist < closestStreamlineDst[centerIdx]) {
+                    closestStreamlineDst[centerIdx] = sqDist;
+                    closestStreamlineIdx[centerIdx] = currRead + i;
                 }
             }
             
             currRead += batch.size();
+            disp(MSG_DETAIL, "Assignment pass: %d / %d", iter + 1, maxIteration);
         }
-        */
-    } else {
-        clusterCenters = clusterer.getClusterCenters();
-    }
-    
 
+        // Write the binary mask marking closestStreamlineIdx as 1 
+        std::vector<uint8_t> mask(totalCnt, 0);
+        int closeStreamlineFound = 0;
+        for (size_t k = 0; k < clusterCenters.size(); ++k) {
+            if (closestStreamlineIdx[k] != -1) {
+                int globalIdx = closestStreamlineIdx[k];
+                if (globalIdx >= 0 && globalIdx < totalCnt) {
+                    mask[globalIdx] = 1;
+                    closeStreamlineFound++;
+                }
+            }
+        }
+
+        // Determine output filename
+        std::string maskOutPath = out_path.substr(0, out_path.find_last_of('.')) + "_closestStreamlineMask.bin";
+        std::ofstream maskOfs(maskOutPath, std::ios::binary);
+        
+        if (maskOfs) {
+            maskOfs.write(reinterpret_cast<const char*>(mask.data()), mask.size());
+            maskOfs.close();
+            disp(MSG_INFO, "Wrote %d streamlines: %s", closeStreamlineFound, maskOutPath.c_str());
+        } else {
+            disp(MSG_ERROR, "Failed to open mask output file: %s", maskOutPath.c_str());
+        }
+        
+    }
 
     // Close all the files
     for (auto f : file) {
@@ -326,12 +317,12 @@ void autoencoder_findClusterCenters(CLI::App* app)
     app->add_option("<output>",              out_path,           "Output latent representations of cluster centers (.clc).")
         ->required();
 
-    app->add_flag("--snapToClosest",         return_medoid,      "Returns the closest streamline to the cluster center instead of the cluster center itself.");
+    app->add_flag("--snapToClosest",         return_closest,     "Return a binary file (uint8_t) that marks the closest streamlines to the cluster centers with 1 and others with 0.");
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
     
-    app->add_option("--maxDist, -d",         maxDist,            "Maximum distance from any cluster center.")
-        ->required();
+    app->add_option("--maxDist, -d",         maxDist,            "Maximum distance from any cluster center.")->required();
+    app->add_option("--distScaler, -x",      distScaler,         "Distance scale for the model, which can be obtained using the modelTest command.")->required();
 
     app->add_option("--maxIteration, -i",    maxIteration,       "Limits maximum number of iterations in constrast to the default, which iterates until all streamlines processed.");
     

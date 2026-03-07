@@ -240,9 +240,17 @@ void run_autoencoder_modelTest()
     disp(MSG_INFO,"Mean Hausdorff distance between input and reconstructed: %.6f mm", vectorToEigen(edh).mean());
     disp(MSG_INFO,"Mean MDF distance between input and reconstructed:       %.6f mm", vectorToEigen(edm).mean());
 
+
+    Eigen::VectorXd eigen_enc1 = vectorToEigen(enc1);
+    Eigen::VectorXd eigen_hau  = vectorToEigen(hau);
+    Eigen::VectorXd eigen_mdf  = vectorToEigen(mdf);
+
+    double scale_hau = (eigen_enc1.array() * eigen_hau.array()).sum() / eigen_enc1.squaredNorm();
+    double scale_mdf = (eigen_enc1.array() * eigen_mdf.array()).sum() / eigen_enc1.squaredNorm();
+
     disp(MSG_INFO,"");
-    disp(MSG_INFO,"Distance scaling factor to match Hausdorff distance:     %.6f", (vectorToEigen(hau).array() / vectorToEigen(enc1).array()).mean() );
-    disp(MSG_INFO,"Distance scaling factor to match MDF distance:           %.6f", (vectorToEigen(mdf).array() / vectorToEigen(enc1).array()).mean() );
+    disp(MSG_INFO,"Distance scaling factor to match Hausdorff distance:     %.6f", scale_hau);
+    disp(MSG_INFO,"Distance scaling factor to match MDF distance:           %.6f", scale_mdf);
 
     disp(MSG_INFO,"");
 

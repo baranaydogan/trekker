@@ -136,7 +136,7 @@ void run_autoencoder_matcher()
 
         
         
-        matchStreamlineOpts theseOpts;
+        LatentTransformer::MatchStreamlineOpts theseOpts;
         theseOpts.maxIters = iterAmount;
         theseOpts.thresh = distanceThreshold;
         theseOpts.icpIters = icpIters;
