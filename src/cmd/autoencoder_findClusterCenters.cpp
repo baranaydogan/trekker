@@ -24,6 +24,8 @@ namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
     float  maxDist;
     float  distScaler;
     int    maxIteration     = 0;
+    size_t maxCenterCount   = std::numeric_limits<size_t>::max();
+    size_t minCenterSize    = 1;
 
     int    batchSize        = 1000000;
     bool   shuffle          = false;
@@ -212,7 +214,7 @@ void run_autoencoder_findClusterCenters()
     int initialBatchSize = batchSize;
 
     // Clusterer
-    NIBR::Clusterer clusterer(dim, adjMaxDist, shuffle);
+    NIBR::Clusterer clusterer(dim, adjMaxDist, maxCenterCount, minCenterSize, shuffle);
 
     resetReaders();
     batchSize = initialBatchSize; 
@@ -315,10 +317,14 @@ void run_autoencoder_findClusterCenters()
     if (histogram) {
         disp(MSG_DETAIL,"Computing and plotting cluster size histogram.");
         auto counts = clusterer.getNumberOfElementsInEachCluster();
-        for (auto& c : counts) {
-            c = std::log(c);
+        std::vector<float> count_flt;
+        count_flt.reserve(counts.size());
+
+        for (size_t i = 0; i < counts.size(); i++) {
+            count_flt.push_back(std::log(float(counts[i])));
         }
-        auto bins = create_histogram(counts,20);
+
+        auto bins = create_histogram(count_flt,20);
         for (auto& b : bins.first) {
             b = std::exp(b);
         }
@@ -327,8 +333,7 @@ void run_autoencoder_findClusterCenters()
 
     return;
        
-}          
-    
+}
 
 void autoencoder_findClusterCenters(CLI::App* app)   
 { 
@@ -350,6 +355,8 @@ void autoencoder_findClusterCenters(CLI::App* app)
     
     app->add_option("--maxDist, -d",         maxDist,            "Maximum distance from any cluster center.")->required();
     app->add_option("--distScaler, -x",      distScaler,         "Distance scale for the model, which can be obtained using the modelTest command.")->required();
+    app->add_option("--maxCenterCount, -k",  maxCenterCount,     "Limits the maximum number of cluster centers by outputing the largest clusters first. Default: INFINITY");
+    app->add_option("--minCenterSize, -l",   minCenterSize,      "Limits the minimum number of streamlines per cluster. Default: 1");
 
     app->add_option("--maxIteration, -i",    maxIteration,       "Limits maximum number of iterations in constrast to the default, which iterates until all streamlines processed.");
     
