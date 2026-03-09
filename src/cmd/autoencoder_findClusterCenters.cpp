@@ -16,7 +16,8 @@ namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
 
     std::string  inp_path;
     std::string  out_path;
-    bool         return_closest = false;
+    std::string  closest    = "";
+    bool         histogram  = false;
 
     std::tuple<std::string, int, int, int, std::string> model_spec("", 0, 0, 0, ""); // moduleFile, inpDim, latDim, finDim, dType
 
@@ -35,6 +36,7 @@ namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
 
 using namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS;
 
+
 void run_autoencoder_findClusterCenters()
 { 
 
@@ -43,6 +45,11 @@ void run_autoencoder_findClusterCenters()
 
     if (getFileExtension(out_path) != "clc") {
         disp(MSG_ERROR,"Output cluster center file must have .clc extension.");
+        return;
+    }
+
+    if ((closest != "") && (getFileExtension(closest) != "bin")) {
+        disp(MSG_ERROR,"Output closest streamline mask must have .bin extension.");
         return;
     }
 
@@ -215,15 +222,14 @@ void run_autoencoder_findClusterCenters()
         clusterer.process(batch);
         disp(MSG_DETAIL,"Iteration %d", iter);
     }
-    disp(MSG_INFO,"Finalizing cluster centers...");
     clusterer.updateCenters();
 
-    disp(MSG_INFO,"Clustering complete. Final cluster center count: %d", clusterer.getClusterCenterCount());
+    disp(MSG_INFO,"Clustering completed. Final cluster center count: %d", clusterer.getClusterCenterCount());
 
     // Prepare output
     std::vector<Eigen::VectorXf> clusterCenters = clusterer.getClusterCenters();
 
-    if (return_closest) {
+    if (closest != "") {
 
         disp(MSG_INFO, "Finding closest streamlines for %zu clusters...", clusterCenters.size());
 
@@ -234,20 +240,26 @@ void run_autoencoder_findClusterCenters()
         batchSize       = initialBatchSize;
 
         int currRead = 0;
+
+        std::vector<std::mutex> centerMutexes(clusterCenters.size());
         
         for (int iter = 0; iter < maxIteration; iter++) {
             
             auto batch = getBatch(); 
-            
-            for (size_t i = 0; i < batch.size(); ++i) {
-                                                
-                auto [centerIdx, sqDist] = clusterer.assign(batch[i]);
+
+            auto assign_task = [&](const NIBR::MT::TASK& task) {
+
+                auto [centerIdx, sqDist] = clusterer.assign(batch[task.no]);
                 
-                if (centerIdx != -1 && sqDist < closestStreamlineDst[centerIdx]) {
-                    closestStreamlineDst[centerIdx] = sqDist;
-                    closestStreamlineIdx[centerIdx] = currRead + i;
+                if (centerIdx != -1) {
+                    std::lock_guard<std::mutex> lock(centerMutexes[centerIdx]);
+                    if (sqDist < closestStreamlineDst[centerIdx]) {
+                        closestStreamlineDst[centerIdx] = sqDist;
+                        closestStreamlineIdx[centerIdx] = currRead + task.no;
+                    }
                 }
-            }
+            };
+            MT::MTRUN(batch.size(), assign_task);
             
             currRead += batch.size();
             disp(MSG_DETAIL, "Assignment pass: %d / %d", iter + 1, maxIteration);
@@ -267,24 +279,25 @@ void run_autoencoder_findClusterCenters()
         }
 
         // Determine output filename
-        std::string maskOutPath = out_path.substr(0, out_path.find_last_of('.')) + "_closestStreamlineMask.bin";
-        std::ofstream maskOfs(maskOutPath, std::ios::binary);
+        std::ofstream maskOfs(closest, std::ios::binary);
         
         if (maskOfs) {
             maskOfs.write(reinterpret_cast<const char*>(mask.data()), mask.size());
             maskOfs.close();
-            disp(MSG_INFO, "Wrote %d streamlines: %s", closeStreamlineFound, maskOutPath.c_str());
+            disp(MSG_INFO, "Wrote %d streamlines: %s", closeStreamlineFound, closest.c_str());
         } else {
-            disp(MSG_ERROR, "Failed to open mask output file: %s", maskOutPath.c_str());
+            disp(MSG_ERROR, "Failed to open mask output file: %s", closest.c_str());
         }
         
     }
+    
 
     // Close all the files
     for (auto f : file) {
         f->close();
         delete f;
     }
+
 
     // Open binary file for writing the latent representation of the cluster centers
     std::ofstream ofs(out_path, std::ios::binary);
@@ -298,12 +311,25 @@ void run_autoencoder_findClusterCenters()
     }
     ofs.close();
 
+    // Compute and plot clustering histogram
+    if (histogram) {
+        disp(MSG_DETAIL,"Computing and plotting cluster size histogram.");
+        auto counts = clusterer.getNumberOfElementsInEachCluster();
+        for (auto& c : counts) {
+            c = std::log(c);
+        }
+        auto bins = create_histogram(counts,20);
+        for (auto& b : bins.first) {
+            b = std::exp(b);
+        }
+        NIBR::plot_histogram("Number of streamlines in each cluster vs number of clusters", bins.first, bins.second);
+    }
 
     return;
        
 }          
     
-     
+
 void autoencoder_findClusterCenters(CLI::App* app)   
 { 
 
@@ -317,7 +343,8 @@ void autoencoder_findClusterCenters(CLI::App* app)
     app->add_option("<output>",              out_path,           "Output latent representations of cluster centers (.clc).")
         ->required();
 
-    app->add_flag("--snapToClosest",         return_closest,     "Return a binary file (uint8_t) that marks the closest streamlines to the cluster centers with 1 and others with 0.");
+    app->add_option("--closestStreamlines",  closest,            "Return a binary file (uint8_t) that marks the closest streamlines to the cluster centers with 1 and others with 0. (This can later be used with \"select\" command to get the streamlines.)");
+    app->add_flag("--histogram",             histogram,          "Plot cluster size histogram.");
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
     
