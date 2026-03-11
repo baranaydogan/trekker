@@ -63,6 +63,8 @@ namespace CMDARGS_AUTOENCODER_MATCHER {
 
     size_t stopAtInliers = std::numeric_limits<size_t>::max();
 
+    bool useExactThresh = false;
+
 }
 
 using namespace CMDARGS_AUTOENCODER_MATCHER;
@@ -144,6 +146,8 @@ void run_autoencoder_matcher()
         theseOpts.skipWorseICP = skipWorseICP;
         theseOpts.guessInitialTranslation = guessInitialTransform;
         theseOpts.stopAtInliers = std::min(amount, stopAtInliers);
+        theseOpts.useExactThresh = useExactThresh;
+
 
         auto streamlines_matches_tuple = transformer.matchStreamlines(theseOpts);
 
@@ -309,6 +313,7 @@ void autoencoder_matcher(CLI::App* app)
 
     app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
     app->add_flag("--guessInitialTranslation", guessInitialTransform, "Guess the translation of the transformation by using centroids of the input latent tractograms. Default false.");
+    app->add_flag("--useExactThresh", useExactThresh, "Don't normalize the threshhold value use it as it is provided. Default false.");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
