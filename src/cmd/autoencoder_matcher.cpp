@@ -65,6 +65,8 @@ namespace CMDARGS_AUTOENCODER_MATCHER {
 
     bool useExactThresh = false;
 
+    std::string matchingType = "distance";
+
 }
 
 using namespace CMDARGS_AUTOENCODER_MATCHER;
@@ -116,25 +118,7 @@ void run_autoencoder_matcher()
         streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
     } else {
 
-        std::vector<std::vector<float>> l1_all_knn;
-        std::vector<std::vector<float>> l2_all_knn;
-
         transformer.buildKDtrees();
-
-        for(size_t i = 0; i < amount; ++i) {
-            auto l1_knn = transformer.getkNN_l1(knnk, i);
-            l1_all_knn.push_back(l1_knn);
-        }
-        transformer.l1_knn = l1_all_knn;
-        std::vector<std::vector<float>>().swap(l1_all_knn);
-
-        for(size_t i = 0; i < amount; ++i) {
-            auto l2_knn = transformer.getkNN_l2(knnk, i);
-            l2_all_knn.push_back(l2_knn);
-        }
-        transformer.l2_knn = l2_all_knn;
-        std::vector<std::vector<float>>().swap(l2_all_knn);
-        transformer.usePrecomputedKNN = true;
 
         
         
@@ -144,19 +128,25 @@ void run_autoencoder_matcher()
         theseOpts.icpIters = icpIters;
         theseOpts.outputTransform = outputTransform;
         theseOpts.skipWorseICP = skipWorseICP;
+        theseOpts.knnk = knnk;
         theseOpts.guessInitialTranslation = guessInitialTransform;
         theseOpts.stopAtInliers = std::min(amount, stopAtInliers);
         theseOpts.useExactThresh = useExactThresh;
+        theseOpts.matchingType = matchingType;
 
 
         auto streamlines_matches_tuple = transformer.matchStreamlines(theseOpts);
 
+        std::cout << "returned to trekker" << std::endl;
+        bool foundTransform = std::get<2>(streamlines_matches_tuple);
+        if(!foundTransform)
+            return;
+
         
         streamlines_matches = std::get<0>(streamlines_matches_tuple);
         streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
-        auto foundTransform = std::get<2>(streamlines_matches_tuple);
-        if(!foundTransform)
-            return;
+        
+        
 
         auto dupes = checkUniqueMatch(streamlines_matches, amount);
 
@@ -314,6 +304,7 @@ void autoencoder_matcher(CLI::App* app)
     app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
     app->add_flag("--guessInitialTranslation", guessInitialTransform, "Guess the translation of the transformation by using centroids of the input latent tractograms. Default false.");
     app->add_flag("--useExactThresh", useExactThresh, "Don't normalize the threshhold value use it as it is provided. Default false.");
+    app->add_option("--matchingType", matchingType, "Either distance or matrix. Default distance");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
