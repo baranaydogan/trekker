@@ -99,43 +99,72 @@ std::vector<int> checkUniqueMatch(const std::vector<int> &matchVector, size_t am
     return nonUniques;
 }
 
+Eigen::MatrixXf load_bin(const std::string& path, int rows, int realSize, int cols){
+
+    if (realSize > cols)
+        throw std::invalid_argument("finDim cannot be larger than fileDim");
+
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        throw std::runtime_error("Failed to open " + path);
+
+    
+
+    std::vector<float> full_buffer(rows * cols);
+    file.read(reinterpret_cast<char*>(full_buffer.data()),
+            rows * cols * sizeof(float));
+
+    std::vector<float> sliced_buffer;
+    sliced_buffer.reserve((rows * realSize));
+    for(int i = 0; i < rows * cols; i += cols) {
+        for (int j = 0; j < realSize; ++j)
+            sliced_buffer.push_back(full_buffer[i + j]);
+    }
+
+    Eigen::MatrixXf mat(rows, realSize);
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < realSize; ++c)
+            mat(r, c) = sliced_buffer[r * realSize + c];
+
+    return mat;
+}
+
 void run_autoencoder_matcher()
 {
 
     parseCommon(numberOfThreads,verbose);
 
-    LatentTransformer transformer(inp_path1, inp_path2, amount, filedim, findim);
+    
     
 
     std::vector<int> streamlines_matches;
     std::vector<float> streamlines_matches_dist;
 
     if(matrixBinary != "") {
+        /*
         disp(MSG_INFO, "Matrix binary given.");
         auto matrixVector = transformer.loadTransformFromFile(matrixBinary, findim + 1);
         auto streamlines_matches_tuple = transformer.matchStreamlines(matrixVector);
         streamlines_matches = std::get<0>(streamlines_matches_tuple);
         streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
+        */
     } else {
 
-        transformer.buildKDtrees();
-
+        Eigen::MatrixXf input = load_bin(inp_path1, amount, findim, filedim);
+        Eigen::MatrixXf reference = load_bin(inp_path2, amount, findim, filedim);
         
-        
-        LatentTransformer::MatchStreamlineOpts theseOpts;
+        PointCloudMatcher::MatchStreamlineOpts theseOpts;
         theseOpts.maxIters = iterAmount;
         theseOpts.thresh = distanceThreshold;
         theseOpts.icpIters = icpIters;
-        theseOpts.outputTransform = outputTransform;
         theseOpts.skipWorseICP = skipWorseICP;
         theseOpts.knnk = knnk;
-        theseOpts.guessInitialTranslation = guessInitialTransform;
         theseOpts.stopAtInliers = std::min(amount, stopAtInliers);
         theseOpts.useExactThresh = useExactThresh;
         theseOpts.matchingType = matchingType;
 
-
-        auto streamlines_matches_tuple = transformer.matchStreamlines(theseOpts);
+        PointCloudMatcher matcher(input, reference, theseOpts);
+        auto streamlines_matches_tuple = matcher.runMatcher();
 
         std::cout << "returned to trekker" << std::endl;
         bool foundTransform = std::get<2>(streamlines_matches_tuple);
@@ -302,9 +331,8 @@ void autoencoder_matcher(CLI::App* app)
     app->add_option("--stopAtInliers", stopAtInliers, "Stops the ICP loop after finding this many inliers. Default streamline amount.");
 
     app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
-    app->add_flag("--guessInitialTranslation", guessInitialTransform, "Guess the translation of the transformation by using centroids of the input latent tractograms. Default false.");
     app->add_flag("--useExactThresh", useExactThresh, "Don't normalize the threshhold value use it as it is provided. Default false.");
-    app->add_option("--matchingType", matchingType, "Either distance or matrix. Default distance");
+    app->add_option("--matchingType", matchingType, "Either distance or eigen. Default distance");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");

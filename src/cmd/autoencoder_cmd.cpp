@@ -10,5 +10,4 @@ void autoencoder_cmd(CLI::App* app)
     autoencoder_findClusterCenters(app->add_subcommand("findClusterCenters", ""));
     autoencoder_modelTest(app->add_subcommand("modelTest", ""));
     autoencoder_matcher(app->add_subcommand("matcher", ""));
-    autoencoder_matcherSelect(app->add_subcommand("matcherSelect", ""));
 }

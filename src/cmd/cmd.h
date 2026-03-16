@@ -11,7 +11,6 @@ void autoencoder_encode(CLI::App* app);
 void autoencoder_findClusterCenters(CLI::App* app);
 void autoencoder_modelTest(CLI::App* app);
 void autoencoder_matcher(CLI::App* app);
-void autoencoder_matcherSelect(CLI::App* app);
 #endif
 void convert(CLI::App* app);
 void diff(CLI::App* app);
