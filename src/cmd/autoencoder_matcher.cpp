@@ -1,6 +1,7 @@
 #include "base/fileOperations.h"
 #include "base/verbose.h"
 #include "cmd.h"
+#include "conf/CLI11.hpp"
 #include "dMRI/tractography/io/tractogramReader.h"
 #include "dMRI/tractography/tractogram.h"
 #include "dMRI/tractography/utility/streamline_operators.h"
@@ -59,13 +60,15 @@ namespace CMDARGS_AUTOENCODER_MATCHER {
     bool skipWorseICP = false;
 
     std::string outputColoredFilename = "";
-    bool guessInitialTransform = false;
+    bool guessInitialTranslation = false;
 
     size_t stopAtInliers = std::numeric_limits<size_t>::max();
 
     bool useExactThresh = false;
 
     std::string matchingType = "distance";
+
+    std::vector<size_t> eigenValuesToUse;
 
 }
 
@@ -162,11 +165,13 @@ void run_autoencoder_matcher()
         theseOpts.stopAtInliers = std::min(amount, stopAtInliers);
         theseOpts.useExactThresh = useExactThresh;
         theseOpts.matchingType = matchingType;
+        theseOpts.guessInitialTranslation = guessInitialTranslation;
+        theseOpts.eigenValuesToUse = eigenValuesToUse;
+        theseOpts.matrixType = matrix_type;
 
         PointCloudMatcher matcher(input, reference, theseOpts);
         auto streamlines_matches_tuple = matcher.runMatcher();
 
-        std::cout << "returned to trekker" << std::endl;
         bool foundTransform = std::get<2>(streamlines_matches_tuple);
         if(!foundTransform)
             return;
@@ -192,6 +197,8 @@ void run_autoencoder_matcher()
 
     }
 
+
+    // Coloring
     if(vtk1 != "" && vtk2 != "") {
 
         NIBR::TractogramReader trac1(vtk1, false); //input
@@ -319,7 +326,7 @@ void autoencoder_matcher(CLI::App* app)
     
     app->add_option("--stopIter", stopIterStreak, "Stops iterating if results haven't improved after this many iterations. Default max int.");
     app->add_option("--iter", iterAmount, "Amount of iteration loops to do. Default 500.");
-    app->add_option("--sampleSize", sampleSize, "Amount of samples used per iteration. Default 30.");
+    app->add_option("--sampleAmount", sampleSize, "Amount of samples used per iteration. Default 30.");
     app->add_option("--distanceThreshold", distanceThreshold, "Threshold to consider lines as being the same. Default 0.01.");
     app->add_option("--knnk", knnk, "How many neighbors are used for the distance spectra. Default 10.");
     app->add_option("--icp", icpIters, "How many icp iterations. Default 1.");
@@ -329,6 +336,11 @@ void autoencoder_matcher(CLI::App* app)
     app->add_option("--refStreamline", refStreamlineId, "Streamline id which is used as the reference in coloring. Default 42.");
     app->add_flag("--skipWorseICP", skipWorseICP, "Only apply ICP transforms if the amount of inliers is better. Default false.");
     app->add_option("--stopAtInliers", stopAtInliers, "Stops the ICP loop after finding this many inliers. Default streamline amount.");
+    app->add_flag("--guessInitialTranslation", guessInitialTranslation, "Guess the initial translation before trying to compute the full transformation.");
+
+    app->add_option("--eigenValues", eigenValuesToUse, "Which eigen values to use for the spectrum. Comma separated list of positive integers eg. 1,3,5,7. Max value is the same as knnk.")
+        ->delimiter(',')
+        ->check(CLI::PositiveNumber);
 
     app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
     app->add_flag("--useExactThresh", useExactThresh, "Don't normalize the threshhold value use it as it is provided. Default false.");
