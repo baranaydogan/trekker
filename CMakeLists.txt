@@ -6,6 +6,10 @@ set(trekker_VERSION_PATCH 0)
 
 project(trekker VERSION ${trekker_VERSION_MAJOR}.${trekker_VERSION_MINOR}.${trekker_VERSION_PATCH} LANGUAGES CXX C)
 
+set(CMAKE_SKIP_BUILD_RPATH FALSE)
+set(CMAKE_BUILD_WITH_INSTALL_RPATH FALSE)
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
 set(CMDNAME trekker_v${trekker_VERSION}-rc6)
 message(STATUS ">> Building ${CMDNAME}")
 
