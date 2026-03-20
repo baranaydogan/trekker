@@ -6,6 +6,7 @@
 #include "dMRI/tractography/tractogram.h"
 #include "dMRI/tractography/utility/streamline_operators.h"
 #include "math/pointCloud.h"
+#include "math/pointCloud_transformations.h"
 #include <chrono>
 #include <limits>
 #include <string>
@@ -87,21 +88,6 @@ Eigen::MatrixXf vectorToEigenMatrix(const std::vector<std::vector<float>> &vec) 
     return mat;
 }
 
-std::vector<int> checkUniqueMatch(const std::vector<int> &matchVector, size_t amount) {
-    std::vector<int> nonUniques;
-
-    std::vector<bool> seen(amount+1, false);
-
-    for (int x : matchVector) {
-        if (seen[x])
-            nonUniques.push_back(x);
-        else
-            seen[x] = true;
-    }
-
-    return nonUniques;
-}
-
 Eigen::MatrixXf load_bin(const std::string& path, int rows, int realSize, int cols){
 
     if (realSize > cols)
@@ -132,6 +118,64 @@ Eigen::MatrixXf load_bin(const std::string& path, int rows, int realSize, int co
     return mat;
 }
 
+void writeMatrixXfToDisk(const std::string &fname, Eigen::MatrixXf &matrix) {
+    std::ofstream out(fname, std::ios::binary);
+
+    if (!out) {
+        disp(MSG_ERROR, "Failed to open output file for writing the transformation matrix.");
+        return;
+    }
+
+    int rows = matrix.rows();
+    int cols = matrix.cols();
+    out.write(reinterpret_cast<char*>(&rows), sizeof(int));
+    out.write(reinterpret_cast<char*>(&cols), sizeof(int));
+
+    for (int i = 0; i < rows; ++i) {
+        out.write(reinterpret_cast<const char*>(matrix.row(i).data()),
+                  cols * sizeof(float));
+    }
+
+    out.close();
+}
+
+template <typename T>
+void writeVectorToTxt(const std::string &fname, std::vector<T> &vector) {
+    std::ofstream out(fname);
+    if (!out) {
+        disp(MSG_ERROR, "Error opening text file for writing");
+        return;
+    }
+    for (int v : vector) {
+        out << v << '\n';
+    }
+
+    out.close();
+}
+
+Eigen::MatrixXf loadMatrixXfFromDisk(const std::string& fname) {
+    std::ifstream in(fname, std::ios::binary);
+
+    if (!in) {
+        disp(MSG_ERROR, "Failed to open matrix file for reading.");
+        return Eigen::MatrixXf::Zero(1,1);
+    }
+
+    int rows, cols;
+    in.read(reinterpret_cast<char*>(&rows), sizeof(int));
+    in.read(reinterpret_cast<char*>(&cols), sizeof(int));
+
+    Eigen::MatrixXf mat(rows, cols);
+
+    for (int i = 0; i < rows; ++i) {
+        in.read(reinterpret_cast<char*>(mat.row(i).data()),
+                cols * sizeof(float));
+    }
+
+    in.close();
+    return mat;
+}
+
 void run_autoencoder_matcher()
 {
 
@@ -140,17 +184,24 @@ void run_autoencoder_matcher()
     
     
 
-    std::vector<int> streamlines_matches;
-    std::vector<float> streamlines_matches_dist;
+    std::vector<int> pointcloudMatchesIdx;
+    std::vector<float> pointCloudMatchesDist;
+    Eigen::MatrixXf pointCloudTotalTransformation;
 
     if(matrixBinary != "") {
-        /*
-        disp(MSG_INFO, "Matrix binary given.");
-        auto matrixVector = transformer.loadTransformFromFile(matrixBinary, findim + 1);
-        auto streamlines_matches_tuple = transformer.matchStreamlines(matrixVector);
-        streamlines_matches = std::get<0>(streamlines_matches_tuple);
-        streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
-        */
+        auto transformationMatrix = loadMatrixXfFromDisk(matrixBinary);
+        Eigen::MatrixXf input = load_bin(inp_path1, amount, findim, filedim);
+        Eigen::MatrixXf reference = load_bin(inp_path2, amount, findim, filedim);
+        PointCloudMatcher matcher(input, reference);
+
+        NIBR::ND_Transformation transform;
+        transform = transform.fromHomogeneous(transformationMatrix);
+        Eigen::MatrixXf transformedInput = transform.apply(input);
+
+        pointcloudMatchesIdx.resize(input.rows());
+        pointCloudMatchesDist.resize(input.rows());
+
+        matcher.getBestIndicesMatchingReference(transformedInput, pointcloudMatchesIdx, pointCloudMatchesDist);
     } else {
 
         Eigen::MatrixXf input = load_bin(inp_path1, amount, findim, filedim);
@@ -172,29 +223,29 @@ void run_autoencoder_matcher()
         PointCloudMatcher matcher(input, reference, theseOpts);
         auto streamlines_matches_tuple = matcher.runMatcher();
 
-        bool foundTransform = std::get<2>(streamlines_matches_tuple);
+        bool foundTransform = std::get<0>(streamlines_matches_tuple);
         if(!foundTransform)
             return;
 
         
-        streamlines_matches = std::get<0>(streamlines_matches_tuple);
-        streamlines_matches_dist = std::get<1>(streamlines_matches_tuple);
-        
-        
+        pointcloudMatchesIdx = std::get<1>(streamlines_matches_tuple);
+        pointCloudMatchesDist = std::get<2>(streamlines_matches_tuple);
+        pointCloudTotalTransformation = std::get<3>(streamlines_matches_tuple);
 
-        auto dupes = checkUniqueMatch(streamlines_matches, amount);
 
         std::ofstream out_idx(outputFname);
         if (!out_idx) {
             disp(MSG_ERROR, "Error opening idx file for writing");
             return;
         }
-        for (int v : streamlines_matches) {
+        for (int v : pointcloudMatchesIdx) {
             out_idx << v << '\n';
         }
-
         out_idx.close();
+    }
 
+    if(outputTransform != "") {
+        writeMatrixXfToDisk(outputTransform, pointCloudTotalTransformation);
     }
 
 
@@ -238,7 +289,7 @@ void run_autoencoder_matcher()
         }
 
         for(size_t i = 0; i < slineamount; ++i) {
-            colors_match[i] = {30.0f*distances[streamlines_matches[i]], 0.0f, 0.0f};
+            colors_match[i] = {30.0f*distances[pointcloudMatchesIdx[i]], 0.0f, 0.0f};
         }
 
         for (std::size_t l = 0; l < colors.size(); l++) {
@@ -320,32 +371,31 @@ void autoencoder_matcher(CLI::App* app)
     app->add_option("<output_file>", outputFname, "Output txt filename.")
         ->required();
 
-    app->add_option("--outputTransform", outputTransform, "Write a binary file of the final transform to disk.");
-
-    app->add_option("--type", matrix_type, "Either rigid or affine. Default rigid.");
     
+    app->add_flag("--guessInitialTranslation", guessInitialTranslation, "Guess the initial translation before trying to compute the full transformation.");
+    app->add_option("--type", matrix_type, "Either rigid or affine. Default rigid.");
     app->add_option("--stopIter", stopIterStreak, "Stops iterating if results haven't improved after this many iterations. Default max int.");
     app->add_option("--iter", iterAmount, "Amount of iteration loops to do. Default 500.");
     app->add_option("--sampleAmount", sampleSize, "Amount of samples used per iteration. Default 30.");
     app->add_option("--distanceThreshold", distanceThreshold, "Threshold to consider lines as being the same. Default 0.01.");
     app->add_option("--knnk", knnk, "How many neighbors are used for the distance spectra. Default 10.");
     app->add_option("--icp", icpIters, "How many icp iterations. Default 1.");
-    app->add_option("--vtk1", vtk1, "Vtk file of the input tractogram. Used for coloring.");
-    app->add_option("--vtk2", vtk2, "Vtk file of the reference tractogram. Used for coloring.");
-    app->add_option("--outputColoredFilename", outputColoredFilename, "Custom output name to the colored output tractograms. If not provided name will be generated from other variables.");
-    app->add_option("--refStreamline", refStreamlineId, "Streamline id which is used as the reference in coloring. Default 42.");
     app->add_flag("--skipWorseICP", skipWorseICP, "Only apply ICP transforms if the amount of inliers is better. Default false.");
     app->add_option("--stopAtInliers", stopAtInliers, "Stops the ICP loop after finding this many inliers. Default streamline amount.");
-    app->add_flag("--guessInitialTranslation", guessInitialTranslation, "Guess the initial translation before trying to compute the full transformation.");
-
+    app->add_flag("--useExactThresh", useExactThresh, "Don't normalize the threshhold value use it as it is provided. Default false.");
+    app->add_option("--matchingType", matchingType, "Either distance or eigen. Default distance");
     app->add_option("--eigenValues", eigenValuesToUse, "Which eigen values to use for the spectrum. Comma separated list of positive integers eg. 1,3,5,7. Max value is the same as knnk.")
         ->delimiter(',')
         ->check(CLI::PositiveNumber);
 
+    app->add_option("--outputTransform", outputTransform, "Write a binary file of the final transform to disk.");
+    app->add_option("--vtk1", vtk1, "Vtk file of the input tractogram. Used for coloring.");
+    app->add_option("--vtk2", vtk2, "Vtk file of the reference tractogram. Used for coloring.");
+    app->add_option("--refStreamline", refStreamlineId, "Streamline id which is used as the reference in coloring. Default 42.");
+    app->add_option("--outputColoredFilename", outputColoredFilename, "Custom output name to the colored output tractograms. If not provided name will be generated from other variables.");
+    
     app->add_option("--matrix_binary", matrixBinary, "Use a transform from a binary file instead of computing it.");
-    app->add_flag("--useExactThresh", useExactThresh, "Don't normalize the threshhold value use it as it is provided. Default false.");
-    app->add_option("--matchingType", matchingType, "Either distance or eigen. Default distance");
-
+    
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");

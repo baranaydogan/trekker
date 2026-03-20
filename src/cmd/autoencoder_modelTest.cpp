@@ -24,6 +24,7 @@ namespace CMDARGS_AUTOENCODER_MODELTEST {
     int numberOfThreads     =  0;
     std::string verbose     = "info";
     bool force              = false;
+    bool showGraphs         = false;
 
 }
 
@@ -338,7 +339,8 @@ void run_autoencoder_modelTest()
     disp(MSG_INFO,"");
 
     #ifdef _HAS_MATPLOTLIB_
-    plotDistancesSideBySide(hau, mdf, enc1, enc2, edh, edm);
+    if(showGraphs)
+        plotDistancesSideBySide(hau, mdf, enc1, enc2, edh, edm);
     #endif
 
     return;
@@ -355,6 +357,8 @@ void autoencoder_modelTest(CLI::App* app)
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float")
         ->required();
+
+    app->add_flag("--showGraphs, -g", showGraphs, "Enable matplotlib graphs. Requires python matplotlib.");
 
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
 
