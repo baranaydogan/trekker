@@ -10,6 +10,7 @@
 #include <chrono>
 #include <limits>
 #include <string>
+#include "autoencoder_helper.h"
 
 using namespace NIBR;
 
@@ -76,110 +77,63 @@ namespace CMDARGS_AUTOENCODER_MATCHER {
 using namespace CMDARGS_AUTOENCODER_MATCHER;
 
 
-Eigen::MatrixXf vectorToEigenMatrix(const std::vector<std::vector<float>> &vec) {
-    size_t rows = vec.size();
-    size_t cols = vec[0].size();
-    Eigen::MatrixXf mat(rows, cols);
-    for (size_t i = 0; i < rows; ++i) {
-        for (size_t j = 0; j < cols; ++j) {
-            mat(i, j) = vec[i][j];
-        }
-    }
-    return mat;
-}
-
-Eigen::MatrixXf load_bin(const std::string& path, int rows, int realSize, int cols){
-
-    if (realSize > cols)
-        throw std::invalid_argument("finDim cannot be larger than fileDim");
-
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-        throw std::runtime_error("Failed to open " + path);
-
-    
-
-    std::vector<float> full_buffer(rows * cols);
-    file.read(reinterpret_cast<char*>(full_buffer.data()),
-            rows * cols * sizeof(float));
-
-    std::vector<float> sliced_buffer;
-    sliced_buffer.reserve((rows * realSize));
-    for(int i = 0; i < rows * cols; i += cols) {
-        for (int j = 0; j < realSize; ++j)
-            sliced_buffer.push_back(full_buffer[i + j]);
-    }
-
-    Eigen::MatrixXf mat(rows, realSize);
-    for (int r = 0; r < rows; ++r)
-        for (int c = 0; c < realSize; ++c)
-            mat(r, c) = sliced_buffer[r * realSize + c];
-
-    return mat;
-}
-
-void writeMatrixXfToDisk(const std::string &fname, Eigen::MatrixXf &matrix) {
-    std::ofstream out(fname, std::ios::binary);
-
-    if (!out) {
-        disp(MSG_ERROR, "Failed to open output file for writing the transformation matrix.");
-        return;
-    }
-
-    int rows = matrix.rows();
-    int cols = matrix.cols();
-    out.write(reinterpret_cast<char*>(&rows), sizeof(int));
-    out.write(reinterpret_cast<char*>(&cols), sizeof(int));
-
-    for (int i = 0; i < rows; ++i) {
-        out.write(reinterpret_cast<const char*>(matrix.row(i).data()),
-                  cols * sizeof(float));
-    }
-
-    out.close();
-}
-
-template <typename T>
-void writeVectorToTxt(const std::string &fname, std::vector<T> &vector) {
-    std::ofstream out(fname);
-    if (!out) {
-        disp(MSG_ERROR, "Error opening text file for writing");
-        return;
-    }
-    for (int v : vector) {
-        out << v << '\n';
-    }
-
-    out.close();
-}
-
-Eigen::MatrixXf loadMatrixXfFromDisk(const std::string& fname) {
-    std::ifstream in(fname, std::ios::binary);
-
-    if (!in) {
-        disp(MSG_ERROR, "Failed to open matrix file for reading.");
-        return Eigen::MatrixXf::Zero(1,1);
-    }
-
-    int rows, cols;
-    in.read(reinterpret_cast<char*>(&rows), sizeof(int));
-    in.read(reinterpret_cast<char*>(&cols), sizeof(int));
-
-    Eigen::MatrixXf mat(rows, cols);
-
-    for (int i = 0; i < rows; ++i) {
-        in.read(reinterpret_cast<char*>(mat.row(i).data()),
-                cols * sizeof(float));
-    }
-
-    in.close();
-    return mat;
-}
-
 void run_autoencoder_matcher()
 {
 
     parseCommon(numberOfThreads,verbose);
+    /*
+    if(true) {
+        NIBR::TractogramReader trac1(vtk1, false); //input
+
+        size_t slineamount = trac1.getNumberOfStreamlines();
+
+
+        NIBR::Tractogram outputTrac1 = trac1.getTractogram();
+
+
+        NIBR::Streamline refStreamline = outputTrac1[refStreamlineId];
+        std::vector<float> distances;
+        distances.push_back(0.0f);
+
+        for(size_t i = 1; i < slineamount; ++i) {
+            auto thisStreamline = outputTrac1[i];
+            auto thisDist = NIBR::getHausdorffDistance(refStreamline, thisStreamline);
+            distances.push_back(thisDist);
+        }
+
+        float** colors_f_1 = new float*[slineamount];
+        std::vector<Point3D> colors;
+        for(size_t i = 0; i < slineamount; ++i) {
+            colors.push_back({30.0f*distances[i], 0.0f, 0.0f});
+        }
+
+
+        for (std::size_t l = 0; l < colors.size(); l++) {
+            colors_f_1[l]    = new float[3];
+            colors_f_1[l][0] = colors[l][0];
+            colors_f_1[l][1] = colors[l][1];
+            colors_f_1[l][2] = colors[l][2];
+        }
+
+
+        TractogramField streamlineColors1;
+        streamlineColors1.owner      = STREAMLINE_OWNER;
+        streamlineColors1.name       = "MATCH";
+        streamlineColors1.datatype   = FLOAT32_DT;
+        streamlineColors1.dimension  = 3;
+        streamlineColors1.data       = reinterpret_cast<void*>(colors_f_1);
+
+        std::vector<NIBR::TractogramField> ref_fields;
+        ref_fields.push_back(streamlineColors1);
+
+
+        std::string outputFileName = "";
+
+        writeTractogram(outputFileName+"_colored.vtk", outputTrac1, ref_fields);
+    }
+
+    return;
+    */
 
     
     
@@ -190,16 +144,25 @@ void run_autoencoder_matcher()
 
     if(matrixBinary != "") {
         auto transformationMatrix = loadMatrixXfFromDisk(matrixBinary);
+        std::cout << "loaded matrix from file" << std::endl;
+        PointCloudMatcher::MatchStreamlineOpts theseOpts;
         Eigen::MatrixXf input = load_bin(inp_path1, amount, findim, filedim);
         Eigen::MatrixXf reference = load_bin(inp_path2, amount, findim, filedim);
-        PointCloudMatcher matcher(input, reference);
+        std::cout << "loaded tracts" << std::endl;
+        PointCloudMatcher matcher(input, reference, theseOpts);
+
+        std::cout << "created matcher" << std::endl;
 
         NIBR::ND_Transformation transform;
         transform = transform.fromHomogeneous(transformationMatrix);
         Eigen::MatrixXf transformedInput = transform.apply(input);
 
+        std::cout << "created transform" << std::endl;
+
         pointcloudMatchesIdx.resize(input.rows());
         pointCloudMatchesDist.resize(input.rows());
+
+        std::cout << "starting matcher " << std::endl;
 
         matcher.getBestIndicesMatchingReference(transformedInput, pointcloudMatchesIdx, pointCloudMatchesDist);
     } else {
@@ -231,6 +194,8 @@ void run_autoencoder_matcher()
         pointcloudMatchesIdx = std::get<1>(streamlines_matches_tuple);
         pointCloudMatchesDist = std::get<2>(streamlines_matches_tuple);
         pointCloudTotalTransformation = std::get<3>(streamlines_matches_tuple);
+
+        std::cout << pointCloudTotalTransformation << std::endl;
 
 
         std::ofstream out_idx(outputFname);

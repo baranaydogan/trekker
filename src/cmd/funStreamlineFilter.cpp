@@ -77,6 +77,30 @@ void longestStreamlines(NIBR::TractogramReader &reader, const int amount, NIBR::
     return;
 }
 
+void shortestStreamlines(NIBR::TractogramReader &reader, const int amount, NIBR::Tractogram &outputTract) {
+    auto tract = reader.getTractogram();
+
+    std::vector<size_t> idx(amount, 0);
+    std::vector<float> lengths(amount, std::numeric_limits<float>::max());
+
+    for(size_t i = 0; i < reader.getNumberOfStreamlines(); ++i) {
+        auto thisStreamline = tract[i];
+        auto thisLength = getStreamlineLength(thisStreamline);
+        auto largestIndex = std::distance(lengths.begin(), std::max_element(lengths.begin(), lengths.end()));
+        if (thisLength < lengths[largestIndex]) { 
+            lengths[largestIndex] = thisLength;
+            idx[largestIndex] = i;
+        }
+    }
+
+    for(size_t i = 0; i < static_cast<size_t>(amount); ++i) {
+        outputTract.push_back(tract[idx[i]]);
+    }
+
+    return;
+}
+
+
 
 // same as longest at the moment
 void edgeStreamlines(NIBR::TractogramReader &reader, const int amount, NIBR::Tractogram &outputTract) {
@@ -349,6 +373,8 @@ void run_funStreamlineFilter()
         leftMostStreamlines(reader, amount, outputTract);
     else if (funModeString == "longest")
         longestStreamlines(reader, amount, outputTract);
+    else if (funModeString == "shortest")
+        shortestStreamlines(reader, amount, outputTract);
     else if (funModeString == "edges")
         edgeStreamlines(reader, amount, outputTract);
     else if (funModeString == "farthest")

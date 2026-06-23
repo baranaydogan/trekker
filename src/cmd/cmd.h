@@ -11,6 +11,7 @@ void autoencoder_encode(CLI::App* app);
 void autoencoder_findClusterCenters(CLI::App* app);
 void autoencoder_modelTest(CLI::App* app);
 void autoencoder_matcher(CLI::App* app);
+void autoencoder_finder(CLI::App* app);
 #endif
 void convert(CLI::App* app);
 void diff(CLI::App* app);
@@ -34,3 +35,4 @@ void track2surf(CLI::App* app);
 void transform(CLI::App* app);
 
 void funStreamlineFilter(CLI::App* app);
+void shuffle_tract(CLI::App* app);
