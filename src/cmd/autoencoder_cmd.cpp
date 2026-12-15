@@ -11,4 +11,6 @@ void autoencoder_cmd(CLI::App* app)
     autoencoder_modelTest(app->add_subcommand("modelTest", ""));
     autoencoder_matcher(app->add_subcommand("matcher", ""));
     autoencoder_finder(app->add_subcommand("finder", ""));
+    autoencoder_decode_predictor(app->add_subcommand("predictor", ""));
+    autoencoder_pairwise(app->add_subcommand("pairwise", ""));
 }

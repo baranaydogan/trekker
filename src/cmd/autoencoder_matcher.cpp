@@ -183,7 +183,9 @@ void run_autoencoder_matcher()
         theseOpts.eigenValuesToUse = eigenValuesToUse;
         theseOpts.matrixType = matrix_type;
 
+        std::cout << "created matcher" << std::endl;
         PointCloudMatcher matcher(input, reference, theseOpts);
+        std::cout << "running matcher " << std::endl;
         auto streamlines_matches_tuple = matcher.runMatcher();
 
         bool foundTransform = std::get<0>(streamlines_matches_tuple);
@@ -195,7 +197,10 @@ void run_autoencoder_matcher()
         pointCloudMatchesDist = std::get<2>(streamlines_matches_tuple);
         pointCloudTotalTransformation = std::get<3>(streamlines_matches_tuple);
 
-        std::cout << pointCloudTotalTransformation << std::endl;
+        std::cout << "transform: " << pointCloudTotalTransformation << std::endl;
+        std::cout << "idx size: " << pointcloudMatchesIdx.size() << std::endl;
+        std::cout << "dist size: " << pointCloudMatchesDist.size() << std::endl;
+
 
 
         std::ofstream out_idx(outputFname);
@@ -217,8 +222,12 @@ void run_autoencoder_matcher()
     // Coloring
     if(vtk1 != "" && vtk2 != "") {
 
+        disp(MSG_DETAIL, "Starting coloring.");
+
         NIBR::TractogramReader trac1(vtk1, false); //input
         NIBR::TractogramReader trac2(vtk2, false); //ref
+
+        disp(MSG_DETAIL, "Loaded tractograms.");
 
         size_t slineamount_ref = trac2.getNumberOfStreamlines();
         size_t slineamount_inp = trac1.getNumberOfStreamlines();
@@ -231,6 +240,8 @@ void run_autoencoder_matcher()
 
         NIBR::Tractogram outputTrac1 = trac1.getTractogram();
         NIBR::Tractogram outputTrac2 = trac2.getTractogram();
+
+        disp(MSG_DETAIL, "Loaded tractogram objects.");
 
 
         NIBR::Streamline refStreamline = outputTrac2[refStreamlineId];
@@ -292,6 +303,8 @@ void run_autoencoder_matcher()
         inp_fields.push_back(streamlineColors2);
 
         std::string outputFileName = "";
+
+        disp(MSG_DETAIL, "Coloring finished.");
 
         if(matrixBinary == "" && outputColoredFilename == "") {
             outputFileName = "colored_" + std::to_string(icpIters) + "_" + std::to_string(iterAmount) + "_" + std::to_string(knnk) + "_" + std::to_string(distanceThreshold);

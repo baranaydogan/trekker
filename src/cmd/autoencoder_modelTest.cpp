@@ -1,4 +1,7 @@
 #include "cmd.h"
+#include "dMRI/tractography/autoencoder/predictor.h"
+#include "dMRI/tractography/io/tractogramWriter.h"
+#include <algorithm>
 
 using namespace NIBR;
 
@@ -25,7 +28,8 @@ namespace CMDARGS_AUTOENCODER_MODELTEST {
     std::string verbose     = "info";
     bool force              = false;
     bool showGraphs         = false;
-
+    bool noDecode           = false;
+    std::string predictor   = "";
 }
 
 using namespace CMDARGS_AUTOENCODER_MODELTEST;
@@ -151,6 +155,13 @@ void plotDistancesSideBySide(const std::vector<double>& hau,
     plotScatter(enc1, enc2, "1-sided Euc. dist in latent space", "2-sided Euc. dist in latent space",
         "1-sided vs. 2-sided Euc. in Latent, r=" + to_string_with_precision(correlation_coefficient(enc1, enc2), 6));
 
+    //std::cout << edh << std::endl;
+    //std::cout << "--------" << std::endl;
+    //std::cout << edm << std::endl;
+
+    //std::cout << *std::max_element(edh.begin(), edh.end()) << std::endl;
+    //std::cout << *std::max_element(edm.begin(), edm.end()) << std::endl;
+    
     plotScatter(edh, edm, "Hausdorff distance between input and reconstructed", "MDF distance between input and reconstructed",
         "Auto-encoder error, hau=" + to_string_with_precision(vectorToEigen(edh).mean(), 4) + " mm, mdf=" + to_string_with_precision(vectorToEigen(edm).mean(), 4) + " mm");
 
@@ -215,12 +226,33 @@ void run_autoencoder_modelTest()
     // Decoded streamlines from the latent space representations
     NIBR::StreamlineBatch  dec_streamlines;
 
+    
+
     auto run_test_with_type = [&](auto type_placeholder) {
         using T = decltype(type_placeholder);
+        std::vector<std::vector<T>> latentNoLast2;
         auto lat_streamlines = model.encode<T>(streamlines,batchSize);      // Encode streamlines in latent space
-        dec_streamlines      = model.decode<T>(lat_streamlines, batchSize); // Decode the encoded streamlines
-        enc_streamlines      = to_double_vector<T>(lat_streamlines);        // Convert latent space representation to double type for analysis
-        // disp(MSG_INFO,"Encoding completed.");
+        if(!noDecode){
+            if(predictor == "")
+                dec_streamlines      = model.decode<T>(lat_streamlines, batchSize); // Decode the encoded streamlines
+            else{
+                
+                latentNoLast2.reserve(tractogram.getNumberOfStreamlines());
+                for (const auto& row : lat_streamlines) {
+                    latentNoLast2.emplace_back(row.begin(), row.end() - 2);
+                }
+                NIBR::predict_missing_latents(predictor, latentNoLast2, 2);
+                dec_streamlines      = model.decode<T>(latentNoLast2, batchSize);
+            }
+        }
+            
+        else
+            dec_streamlines      = streamlines;
+        if(predictor == "")
+            enc_streamlines      = to_double_vector<T>(lat_streamlines);        // Convert latent space representation to double type for analysis
+        else
+            enc_streamlines      = to_double_vector<T>(latentNoLast2);;
+            // disp(MSG_INFO,"Encoding completed.");
     };
      
     // Dispatch to the generic lambda with the correct type
@@ -230,6 +262,8 @@ void run_autoencoder_modelTest()
     else { disp(MSG_ERROR, "Unsupported data type for modelTest: %s", c10::toString(model.getDType())); }
 
     int real_lat_dim = model.getFinDim() > 0 ? model.getFinDim() : model.getLatDim();
+
+    writeTractogram("modelTest_dec.vtk", dec_streamlines);
 
     // Define one-sided and two-sided distance functions in the latent space
     auto getOneSidedEncodedDistance = [&](size_t idx1, size_t idx2) -> double {
@@ -306,6 +340,34 @@ void run_autoencoder_modelTest()
 
     auto edh  = enc_dec_hau_dist;
     auto edm  = enc_dec_mdf_dist;  
+
+    std::ofstream enc1_file(std::to_string(modelDef.latDim) + "_enc1.txt");
+    std::ofstream mdf_file(std::to_string(modelDef.latDim) + "_mdf.txt");
+    std::ofstream edh_file(std::to_string(modelDef.latDim) + "_edh.txt");
+    std::ofstream edm_file(std::to_string(modelDef.latDim) + "_edm.txt");
+
+    for (double x : enc1) {
+        enc1_file << x << '\n';
+    }
+    enc1_file.close();
+
+    for (double x : mdf) {
+        mdf_file << x << '\n';
+    }
+    mdf_file.close();
+
+    for (double x : edh) {
+        edh_file << x << '\n';
+    }
+    edh_file.close();
+
+    for (double x : edm) {
+        edm_file << x << '\n';
+    }
+    edm_file.close();
+
+    //edh.push_back(20.25);
+    //edm.push_back(8.82);
     
     
     disp(MSG_INFO,"");
@@ -365,6 +427,10 @@ void autoencoder_modelTest(CLI::App* app)
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quite\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
+
+    app->add_flag("--noDecode", noDecode, "Don't decode.");
+
+    app->add_option("--predictor", predictor, "predictor model");
 
     app->callback(run_autoencoder_modelTest);
 } 

@@ -56,6 +56,75 @@ inline Eigen::MatrixXf load_bin(const std::string& path, int rows, int realSize,
     return mat;
 }
 
+inline std::vector<std::vector<float>> load_bin_vec(const std::string& path, int rows, int realSize, int cols){
+
+    if (realSize > cols)
+        throw std::invalid_argument("realSize cannot be larger than cols");
+
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        throw std::runtime_error("Failed to open " + path);
+
+    std::vector<float> full_buffer(rows * cols);
+
+    file.read(
+        reinterpret_cast<char*>(full_buffer.data()),
+        static_cast<std::streamsize>(rows * cols * sizeof(float))
+    );
+
+    if (!file && !file.eof())
+        throw std::runtime_error("Failed while reading " + path);
+
+    std::vector<std::vector<float>> result(
+        rows,
+        std::vector<float>(realSize)
+    );
+
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < realSize; ++c) {
+            result[r][c] = full_buffer[r * cols + c];
+        }
+    }
+
+    return result;
+}
+
+inline std::vector<std::vector<float>> load_bin_vec_negate(const std::string& path, int rows, int realSize, int cols){
+
+    if (realSize > cols)
+        throw std::invalid_argument("realSize cannot be larger than cols");
+
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        throw std::runtime_error("Failed to open " + path);
+
+    std::vector<float> full_buffer(rows * cols);
+
+    file.read(
+        reinterpret_cast<char*>(full_buffer.data()),
+        static_cast<std::streamsize>(rows * cols * sizeof(float))
+    );
+
+    if (!file && !file.eof())
+        throw std::runtime_error("Failed while reading " + path);
+
+    std::vector<std::vector<float>> result(
+        rows,
+        std::vector<float>(cols)
+    );
+
+    for (int r = 0; r < rows; ++r) {
+        for (int c = 0; c < cols; ++c) {
+            if(c < realSize)
+                result[r][c] = full_buffer[r * cols + c];
+            else
+                result[r][c] = -full_buffer[r * cols + c];
+        }
+    }
+
+    return result;
+}
+
 inline void writeMatrixXfToDisk(const std::string &fname, const Eigen::MatrixXf &matrix) {
     std::ofstream out(fname, std::ios::binary);
 
