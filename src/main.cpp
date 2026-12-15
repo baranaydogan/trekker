@@ -24,6 +24,9 @@ int main(int argc, char *argv[]) {
     app.require_subcommand(1);
     
     addColor(app.add_subcommand("addColor", ""));
+#ifdef ENABLE_AUTOENCODER
+    autoencoder_cmd(app.add_subcommand("autoencoder", ""));
+#endif
     convert(app.add_subcommand("convert", ""));
     diff(app.add_subcommand("diff", ""));
     dMRI_cmd(app.add_subcommand("dMRI", ""));
@@ -42,10 +45,15 @@ int main(int argc, char *argv[]) {
     track(app.add_subcommand("track", ""));
     track2img(app.add_subcommand("track2img", ""));
     track2surf(app.add_subcommand("track2surf", ""));  
-    transform(app.add_subcommand("transform", ""));    
+    transform(app.add_subcommand("transform", ""));
+    funStreamlineFilter(app.add_subcommand("funStreamlineFilter", ""));
+    shuffle_tract(app.add_subcommand("shuffle", ""));
 
     std::vector<std::string> subcommands = {
         "addColor",
+#ifdef ENABLE_AUTOENCODER
+        "autoencoder",
+#endif
         "convert",
         "diff",
         "dMRI",
@@ -64,12 +72,15 @@ int main(int argc, char *argv[]) {
         "track",
         "track2img",
         "track2surf",
-        "transform"
+        "transform",
+        "funStreamlineFilter",
+        "shuffle"
     };
 
-    const std::string dMRI_name          = "dMRI";
-    const std::string recon_name         = "recon";
-    const std::string tran_shi_2015_name = "tran_shi_2015";
+    // dMRI and subcommands
+    const std::string dMRI_name                 = "dMRI";
+    const std::string recon_name                = "recon";
+    const std::string tran_shi_2015_name        = "tran_shi_2015";
 
     // Trekker is called alone. Display help and terminate.
     if (argc == 1) {
@@ -91,6 +102,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    // Handle dMRI recon
     if (argc == 3) {
         if ((argv[1] == dMRI_name ) && (argv[2] == recon_name)) {
             displayHelp(app.get_subcommand(dMRI_name)->get_subcommand(recon_name)->help());
@@ -99,6 +111,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    // Handle dMRI recon tran_shi_2015
     if (argc == 4) {
         if ((argv[1] == dMRI_name) && (argv[2] == recon_name) && (argv[3] == tran_shi_2015_name)) {
             displayHelp(app.get_subcommand(dMRI_name)->get_subcommand(recon_name)->get_subcommand(tran_shi_2015_name)->help());
@@ -106,6 +119,51 @@ int main(int argc, char *argv[]) {
             return EXIT_SUCCESS;
         }
     }
+
+#ifdef ENABLE_AUTOENCODER
+    // autoencoder and subcommands
+    const std::string autoencoder_name          = "autoencoder";
+    const std::string decode_name               = "decode";
+    const std::string encode_name               = "encode";
+    const std::string findClusterCenters_name   = "findClusterCenters";
+    const std::string modelTest_name            = "modelTest";
+
+    // Handle autoencoder encode
+    if (argc == 3) {
+        if ((argv[1] == autoencoder_name) && (argv[2] == encode_name)) {
+            displayHelp(app.get_subcommand(autoencoder_name)->get_subcommand(encode_name)->help());
+            NIBR::TERMINATE();
+            return EXIT_SUCCESS;
+        }
+    }
+
+    // Handle autoencoder decode
+    if (argc == 3) {
+        if ((argv[1] == autoencoder_name) && (argv[2] == decode_name)) {
+            displayHelp(app.get_subcommand(autoencoder_name)->get_subcommand(decode_name)->help());
+            NIBR::TERMINATE();
+            return EXIT_SUCCESS;
+        }
+    }
+
+    // Handle autoencoder findClusterCenters
+    if (argc == 3) {
+        if ((argv[1] == autoencoder_name) && (argv[2] == findClusterCenters_name)) {
+            displayHelp(app.get_subcommand(autoencoder_name)->get_subcommand(findClusterCenters_name)->help());
+            NIBR::TERMINATE();
+            return EXIT_SUCCESS;
+        }
+    }
+
+    // Handle autoencoder modelTest
+    if (argc == 3) {
+        if ((argv[1] == autoencoder_name) && (argv[2] == modelTest_name)) {
+            displayHelp(app.get_subcommand(autoencoder_name)->get_subcommand(modelTest_name)->help());
+            NIBR::TERMINATE();
+            return EXIT_SUCCESS;
+        }
+    }
+#endif
 
     // Execute program
     try {

@@ -60,9 +60,9 @@ void run_select()
             return;
         }
 
-        float tmp;
+        uint8_t tmp;
         for (int n = 0; n < N; n++) {
-            std::fread(&tmp, sizeof(float), 1, selectFile);
+            std::fread(&tmp, sizeof(uint8_t), 1, selectFile);
             if (tmp > 0)
                 select.push_back(n);
         }

@@ -6,14 +6,15 @@ set(trekker_VERSION_PATCH 0)
 
 project(trekker VERSION ${trekker_VERSION_MAJOR}.${trekker_VERSION_MINOR}.${trekker_VERSION_PATCH} LANGUAGES CXX C)
 
-set(CMDNAME trekker_v${trekker_VERSION_MAJOR}.${trekker_VERSION_MINOR}.${trekker_VERSION_PATCH})
+set(CMDNAME trekker_v${trekker_VERSION}-rc6)
 message(STATUS ">> Building ${CMDNAME}")
 
 set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install")
 
-option(BUILD_SHARED_LIBS    "Build shared libraries"                ON)
-option(USE_SYSTEM_NIBRARY   "Use system nibrary if exists"          OFF)
-option(BUILD_NATIVE         "Build with -march=native optimization" ON)
+option(BUILD_SHARED_LIBS    "Build shared libraries"                        ON)
+option(USE_SYSTEM_NIBRARY   "Use system nibrary if exists"                  OFF)
+option(ENABLE_AUTOENCODER   "Enable autoencoder features. Requires Torch"   OFF)
+option(BUILD_NATIVE         "Build with -march=native optimization"         ON)
 
 # Using C++17 standard
 set(CMAKE_CXX_STANDARD 17)
@@ -37,6 +38,15 @@ file(GLOB_RECURSE SRCS CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR} "src/*.c*"
 
 list(REMOVE_ITEM SRCS "main.cpp")
 
+# remove autoencoder files if not using ae
+if(NOT ENABLE_AUTOENCODER)
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_cmd.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_decode.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_encode.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_modelTest.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_findClusterCenters.cpp")
+endif()
+
 # Set executable
 add_executable(${CMDNAME} ${CMAKE_SOURCE_DIR}/src/main.cpp ${SRCS})
 
@@ -55,6 +65,22 @@ if(OpenMP_FOUND)
     target_include_directories(${CMDNAME} PUBLIC ${OpenMP_CXX_INCLUDE_DIRS})
 endif()
 
+if(ENABLE_AUTOENCODER)
+    find_package(Torch REQUIRED)
+    target_link_libraries(${CMDNAME} ${TORCH_LIBRARIES})
+    target_compile_definitions(${CMDNAME} PRIVATE ENABLE_AUTOENCODER)
+endif()
+
+if (ENABLE_MATPLOTLIB)
+    find_package(Python3 COMPONENTS Interpreter Development QUIET)
+    if (Python3_FOUND)
+        target_link_libraries(${CMDNAME} Python3::Python)
+        message(STATUS "Enabled matplotlib support. (Make sure your Python environment contains matplotlib.)")
+        add_definitions(-D_HAS_MATPLOTLIB_)
+    else()
+        message(STATUS "Python3 not found. Disabling matplotlib support.")
+    endif()
+endif()
 
 if ((CMAKE_CXX_COMPILER_ID MATCHES "GNU") OR (CMAKE_CXX_COMPILER_ID MATCHES "Clang") )
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17")

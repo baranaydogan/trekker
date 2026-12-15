@@ -4,6 +4,17 @@
 #include "conf/auxiliary.h"
 
 void addColor(CLI::App* app);
+#ifdef ENABLE_AUTOENCODER
+void autoencoder_cmd(CLI::App* app);
+void autoencoder_decode(CLI::App* app);
+void autoencoder_encode(CLI::App* app);
+void autoencoder_findClusterCenters(CLI::App* app);
+void autoencoder_modelTest(CLI::App* app);
+void autoencoder_matcher(CLI::App* app);
+void autoencoder_finder(CLI::App* app);
+void autoencoder_decode_predictor(CLI::App* app);
+void autoencoder_pairwise(CLI::App* app);
+#endif
 void convert(CLI::App* app);
 void diff(CLI::App* app);
 void dMRI_cmd(CLI::App* app);
@@ -25,3 +36,6 @@ void track(CLI::App* app);
 void track2img(CLI::App* app);
 void track2surf(CLI::App* app);
 void transform(CLI::App* app);
+
+void funStreamlineFilter(CLI::App* app);
+void shuffle_tract(CLI::App* app);
