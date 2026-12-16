@@ -182,7 +182,7 @@ void run_autoencoder_modelTest()
 
     parseCommon(numberOfThreads,verbose);
 
-    bool isValid = ensureVTKorTCK(inp_path);
+    bool isValid = ensureNoTrk(inp_path);
 
     if (!isValid) {
         disp(MSG_ERROR,"Unknown tractogram type");
