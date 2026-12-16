@@ -1,16 +1,4 @@
-#include "base/fileOperations.h"
-#include "base/verbose.h"
 #include "cmd.h"
-#include "conf/CLI11.hpp"
-#include "dMRI/tractography/io/tractogramReader.h"
-#include "dMRI/tractography/tractogram.h"
-#include "dMRI/tractography/utility/streamline_operators.h"
-#include "math/pointCloud.h"
-#include "math/pointCloud_transformations.h"
-#include <chrono>
-#include <limits>
-#include <string>
-#include "autoencoder_helper.h"
 
 using namespace NIBR;
 

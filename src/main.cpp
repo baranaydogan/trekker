@@ -46,8 +46,6 @@ int main(int argc, char *argv[]) {
     track2img(app.add_subcommand("track2img", ""));
     track2surf(app.add_subcommand("track2surf", ""));  
     transform(app.add_subcommand("transform", ""));
-    funStreamlineFilter(app.add_subcommand("funStreamlineFilter", ""));
-    shuffle_tract(app.add_subcommand("shuffle", ""));
 
     std::vector<std::string> subcommands = {
         "addColor",
@@ -73,8 +71,6 @@ int main(int argc, char *argv[]) {
         "track2img",
         "track2surf",
         "transform",
-        "funStreamlineFilter",
-        "shuffle"
     };
 
     // dMRI and subcommands

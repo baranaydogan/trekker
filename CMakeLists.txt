@@ -41,10 +41,14 @@ list(REMOVE_ITEM SRCS "main.cpp")
 # remove autoencoder files if not using ae
 if(NOT ENABLE_AUTOENCODER)
     list(REMOVE_ITEM SRCS "src/cmd/autoencoder_cmd.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_decode_predictor.cpp")
     list(REMOVE_ITEM SRCS "src/cmd/autoencoder_decode.cpp")
     list(REMOVE_ITEM SRCS "src/cmd/autoencoder_encode.cpp")
-    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_modelTest.cpp")
     list(REMOVE_ITEM SRCS "src/cmd/autoencoder_findClusterCenters.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_finder.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_matcher.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_modelTest.cpp")
+    list(REMOVE_ITEM SRCS "src/cmd/autoencoder_pairwise_compare.cpp")
 endif()
 
 # Set executable

@@ -1,18 +1,19 @@
-#ifndef AE_HELPER_H
-#define AE_HELPER_H
+#pragma once
 
-#include "base/fileOperations.h"
-#include "base/verbose.h"
-#include "cmd.h"
-#include "conf/CLI11.hpp"
-#include "dMRI/tractography/io/tractogramReader.h"
-#include "dMRI/tractography/tractogram.h"
-#include "dMRI/tractography/utility/streamline_operators.h"
-#include "math/pointCloud.h"
-#include "math/pointCloud_transformations.h"
-#include <chrono>
-#include <limits>
-#include <string>
+#include "config.h"
+
+using namespace NIBR;
+
+// // Forward declare StreamlineAutoencoderDefinition
+// struct StreamlineAutoencoderDefinition {
+//     std::string  moduleFile; // Path to the torch script module
+//     ModelType    aeType;     // Model type
+//     int          inpDim;     // Input dimension
+//     int          latDim;     // Latent dimension
+//     int          finDim;     // FINSR dimension
+//     torch::Dtype dType;      // Data type
+//     double       distScaler; // Scaling factor to match real-space distance (this value can be obtained with the modelTest command)
+// };
 
 inline Eigen::MatrixXf vectorToEigenMatrix(const std::vector<std::vector<float>> &vec) {
     size_t rows = vec.size();
@@ -182,5 +183,3 @@ inline Eigen::MatrixXf loadMatrixXfFromDisk(const std::string& fname) {
     in.close();
     return mat;
 }
-
-#endif

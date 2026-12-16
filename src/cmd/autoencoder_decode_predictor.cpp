@@ -1,8 +1,4 @@
 #include "cmd.h"
-#include "autoencoder_helper.h"
-#include "dMRI/tractography/autoencoder/predictor.h"
-#include "dMRI/tractography/io/tractogramReader.h"
-#include "dMRI/tractography/io/tractogramWriter.h"
 
 using namespace NIBR;
 
@@ -42,6 +38,8 @@ using namespace CMDARGS_AUTOENCODER_DECODE_PREDICTOR;
  
 void run_autoencoder_decode_predictor()
 { 
+
+    parseCommon(numberOfThreads,verbose);
 
     StreamlineAutoencoderDefinition modelDef;
     modelDef.moduleFile = std::get<0>(model_spec);
@@ -330,8 +328,8 @@ void autoencoder_decode_predictor(CLI::App* app)
     app->add_option("<output>",              out_path,           "Output path. Either a tractogram file (.vtk,.tck) or a folder.")
         ->required();
 
-    app->add_option("--pred", predictor_model, "Path to predictor model .pt file.");
-    app->add_option("--amount", amount, "amount of streamlines");
+    app->add_option("--pred",                predictor_model,    "Path to predictor model .pt file.");
+    app->add_option("--amount",              amount,             "amount of streamlines");
 
     app->add_option("--resampleStepSize,-r", resampleStepSize,   "Resample step size. If no value is provided, no resampling is done, and the output streamlines will have the number of points determined by the model.");
 

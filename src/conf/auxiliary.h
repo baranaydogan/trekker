@@ -9,7 +9,7 @@ bool ensureSURF(std::string fname);
 bool ensureIMG(std::string fname);
 
 std::string center_text(std::string input, std::size_t width);
-std::string wrap_text(const std::string &text, std::size_t first_line_indent, std::size_t subsequent_indent, std::size_t width);
+std::string wrap_text(const std::string &text, std::size_t subsequent_indent, std::size_t width);
 
 // Custom help formatter for CLI11 to improve the display of options and groups
 class CustomHelpFormatter : public CLI::Formatter {
@@ -30,11 +30,10 @@ public:
 
         // Calculate the position where the description starts
         size_t description_start = formatted_option.find(description);
-        size_t first_line_indent = description_start;
         size_t subsequent_indent = description_start;
 
         // Adjust the description to wrap text and align properly
-        std::string wrapped_description = wrap_text(description, first_line_indent, subsequent_indent+2, descriptionWidth);
+        std::string wrapped_description = wrap_text(description, subsequent_indent+2, descriptionWidth);
 
         // Replace the original description with the wrapped description
         formatted_option.replace(description_start, description.length(), wrapped_description);

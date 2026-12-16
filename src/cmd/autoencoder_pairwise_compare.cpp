@@ -1,8 +1,4 @@
 #include "cmd.h"
-#include "cmd/autoencoder_helper.h"
-#include "dMRI/tractography/io/tractogramReader.h"
-#include "dMRI/tractography/utility/streamline_operators.h"
-
 
 using namespace NIBR;
 

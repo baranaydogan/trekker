@@ -4,6 +4,7 @@
 .clangd
 releases/
 doc/build/
+CLAUDE.md
 build/
 build*/
 build_*/

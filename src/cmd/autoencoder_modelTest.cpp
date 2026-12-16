@@ -1,7 +1,4 @@
 #include "cmd.h"
-#include "dMRI/tractography/autoencoder/predictor.h"
-#include "dMRI/tractography/io/tractogramWriter.h"
-#include <algorithm>
 
 using namespace NIBR;
 
@@ -420,7 +417,7 @@ void autoencoder_modelTest(CLI::App* app)
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float")
         ->required();
 
-    app->add_flag("--showGraphs, -g", showGraphs, "Enable matplotlib graphs. Requires python matplotlib.");
+    app->add_flag("--showGraphs, -g",        showGraphs,         "Enable matplotlib graphs. Requires python matplotlib.");
 
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
 

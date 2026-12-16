@@ -1,21 +1,4 @@
-#include "base/dataTypeHandler.h"
-#include "base/fileOperations.h"
-#include "base/verbose.h"
 #include "cmd.h"
-#include "conf/CLI11.hpp"
-#include "dMRI/tractography/io/tractogramField.h"
-#include "dMRI/tractography/io/tractogramReader.h"
-#include "dMRI/tractography/io/tractogramWriter.h"
-#include "dMRI/tractography/tractogram.h"
-#include "dMRI/tractography/utility/streamline_operators.h"
-#include "math/pointCloud.h"
-#include "math/pointCloud_transformations.h"
-#include <chrono>
-#include <limits>
-#include <numeric>
-#include <string>
-#include <tuple>
-#include "autoencoder_helper.h"
 
 using namespace NIBR;
 
@@ -160,10 +143,10 @@ void run_autoencoder_finder()
     if(!skipSort) {
         auto distances = computePairwiseDistances(small);
 
-        for(size_t i = 0; i < small.rows(); ++i) {
+        for(long int i = 0; i < small.rows(); ++i) {
             Eigen::RowVectorXf this_row = small.row(i);
             float totalDist = 0.0f;
-            for(size_t j = 0; j < small.rows(); ++j) {
+            for(long int j = 0; j < small.rows(); ++j) {
                 float dist = (small.row(i) - small.row(j)).norm();
                 totalDist += dist;
             }
