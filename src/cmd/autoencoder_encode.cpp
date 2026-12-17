@@ -42,7 +42,7 @@ void run_autoencoder_encode()
     
     std::string ext = getFileExtension(inp_path);
     std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-    if (ext == "vtk" || ext == "tck")
+    if (ext == "trx" || ext == "vtk" || ext == "tck")
         isFile = true;
 
     bool isFolder = existsFolder(inp_path);
@@ -73,11 +73,13 @@ void run_autoencoder_encode()
     
     if(!makeFolder(out_path)) return;
 
-    std::vector<std::string> tckFiles = getMatchingFiles(inp_path + "/*.tck");
+    std::vector<std::string> trxFiles = getMatchingFiles(inp_path + "/*.trx");
     std::vector<std::string> vtkFiles = getMatchingFiles(inp_path + "/*.vtk");
+    std::vector<std::string> tckFiles = getMatchingFiles(inp_path + "/*.tck");
 
     std::vector<std::string> tractogramFiles = tckFiles;
     tractogramFiles.insert(tractogramFiles.end(),vtkFiles.begin(),vtkFiles.end());
+    tractogramFiles.insert(tractogramFiles.end(),trxFiles.begin(),trxFiles.end());
 
     for (auto& t : tractogramFiles) {
         std::string filename = std::filesystem::path(t).filename().string();
@@ -109,7 +111,7 @@ void autoencoder_encode(CLI::App* app)
 
     app->description("encodes tractograms and saves their latent space representation");
 
-    app->add_option("<input>",               inp_path,           "Input path. Either a tractogram (.vtk, .tck) or a folder containing tractograms.")
+    app->add_option("<input>",               inp_path,           "Input path. Either a tractogram (.trx, .vtk, .tck) or a folder containing tractograms.")
         ->required();
      
     app->add_option("<output>",              out_path,           "Output path. Either a file (.bin) or a folder.")

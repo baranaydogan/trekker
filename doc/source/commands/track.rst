@@ -88,7 +88,7 @@ fiber tracker
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--idleTimeLimit INT</td>
-           <td style="padding: 8px;">Sets the maximum allowed duration in minutes from the computation of the last successful streamline, i.e., if no new streamlines were computed within this time, Trekker stops.</td>
+           <td style="padding: 8px;">Sets the maximum allowed duration in minutes from the computation of the last successful streamline, i.e., if no new streamlines were computed within this time, Trekker stops. Default=2.</td>
        </tr>
    </table>
 

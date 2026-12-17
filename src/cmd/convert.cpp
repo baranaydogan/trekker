@@ -142,11 +142,11 @@ void convert(CLI::App* app)
 
     app->description("converts tractogram file formats");
 
-    app->add_option("<input_tractogram>",    inp_fname,          "Input tractogram (.vtk, .tck, .trk, .trx)")
+    app->add_option("<input_tractogram>",    inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk)")
         ->required()
         ->check(CLI::ExistingFile);
      
-    app->add_option("<output_tractogram>",   out_fname,          "Output tractogram (.vtk, .tck, .trk, .trx)")
+    app->add_option("<output_tractogram>",   out_fname,          "Output tractogram (.trx, .vtk, .tck, .trk)")
         ->required( );
 
     app->add_option("--reference,-r",        reference,          "Reference image. Required for .vtk/.tck → .trk. Optional for .trx output (sets VOXEL_TO_RASMM and DIMENSIONS).")

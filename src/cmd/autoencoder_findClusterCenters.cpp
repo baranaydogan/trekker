@@ -39,6 +39,36 @@ namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS {
 using namespace CMDARGS_AUTOENCODER_FINDCLUSTERCENTERS;
 
 
+// Reads latent vectors stored as type T, and converts them to float, which is what the clusterer uses
+template <typename T>
+bool readLatents(std::ifstream& ifs, size_t count, int recordDim, int dim, std::vector<Eigen::VectorXf>& out)
+{
+    std::vector<T> buffer(count * recordDim);
+
+    if (!ifs.read(reinterpret_cast<char*>(buffer.data()), buffer.size() * sizeof(T))) return false;
+
+    for (size_t n = 0; n < count; n++) {
+        Eigen::VectorXf latent(dim);
+        for (int d = 0; d < dim; d++) latent[d] = static_cast<float>(buffer[n * recordDim + d]);
+        out.push_back(std::move(latent));
+    }
+
+    return true;
+}
+
+// Writes latent vectors as type T
+template <typename T>
+bool writeLatents(std::ofstream& ofs, const std::vector<Eigen::VectorXf>& latents)
+{
+    for (const auto& latent : latents) {
+        std::vector<T> buffer(latent.size());
+        for (Eigen::Index d = 0; d < latent.size(); d++) buffer[d] = static_cast<T>(latent[d]);
+        ofs.write(reinterpret_cast<const char*>(buffer.data()), buffer.size() * sizeof(T));
+    }
+
+    return ofs.good();
+}
+
 void run_autoencoder_findClusterCenters()
 { 
 
@@ -89,144 +119,126 @@ void run_autoencoder_findClusterCenters()
     StreamlineAutoencoder model = StreamlineAutoencoder(modelDef, useCPU);
     if (!model.isReady()) return;
 
-    int latDimMultiplier = model.getLatDimMultiplier();
+    const torch::Dtype dType = model.getDType();
+    if ((dType != torch::kFloat) && (dType != torch::kDouble) && (dType != torch::kHalf)) {
+        disp(MSG_ERROR,"Unsupported data type: %s", c10::toString(dType));
+        return;
+    }
 
-    // Open binary files to read encoded streamlines
-    std::vector<std::ifstream*> file;
-    std::vector<int> scnt;
-    std::vector<int> scnt_cumSum;
-    int totalCnt = 0;
-     
-    // Add files to the list to process
-    // keeps the count of streamlines
-    auto addToProcess = [&](std::string fname) -> bool {
-        std::ifstream* ifs = new std::ifstream(fname, std::ios::binary | std::ios::ate | std::ios::in);
-        if (!ifs->is_open()) {
+    // Each streamline is stored as recordDim values, the first dim of which are used for clustering
+    const int    recordDim  = model.getLatDimMultiplier() * model.getLatDim();
+    const int    dim        = (model.getAeType() == ModelType::SAE_FINSR) ? model.getFinDim() : recordDim;
+    const size_t recordSize = recordDim * c10::elementSize(dType);
+
+    if ((dim < 1) || (dim > recordDim)) {
+        disp(MSG_ERROR,"Invalid model dimensions.");
+        return;
+    }
+
+    // Prepare the list of input files. These are always processed in this order.
+    std::vector<std::string> files;
+    if (isFile) {
+        files.push_back(inp_path);
+    } else {
+        files = getMatchingFiles(inp_path + "/*.bin");
+        std::sort(files.begin(), files.end());
+    }
+
+    // Count the streamlines in each file
+    std::vector<size_t> scnt;
+    size_t totalCnt = 0;
+
+    for (const auto& fname : files) {
+        std::ifstream ifs(fname, std::ios::binary | std::ios::ate);
+        if (!ifs.is_open()) {
             disp(MSG_ERROR,"Failed to open file: %s", fname.c_str());
-            return false;
+            return;
         }
-        std::streampos fileSize = ifs->tellg();
-        int streamlineCount     = fileSize / (sizeof(float) * latDimMultiplier * model.getLatDim());
-        totalCnt               += streamlineCount;
-        ifs->seekg(0, std::ios::beg);  // Move the file pointer back to the beginning
-        
-        file.push_back(ifs);
-        scnt.push_back(streamlineCount);
-        scnt_cumSum.push_back(totalCnt);
+        const size_t fileSize = static_cast<size_t>(ifs.tellg());
+        if (fileSize % recordSize != 0) {
+            disp(MSG_ERROR,"Size of %s does not match the model dimensions and data type.", fname.c_str());
+            return;
+        }
+        scnt.push_back(fileSize / recordSize);
+        totalCnt += scnt.back();
+        disp(MSG_DETAIL,"Including %zu encoded streamlines from: %s", scnt.back(), fname.c_str());
+    }
 
-        disp(MSG_DETAIL,"Including encoded streamlines from: %s", fname.c_str());
+    if (totalCnt == 0) {
+        disp(MSG_ERROR,"No encoded streamlines found in the input.");
+        return;
+    }
+
+    // Batch reader. Goes through the files in order, so the n^th streamline that is read is the n^th streamline in the input.
+    std::ifstream currFile;
+    size_t        currFileNo    = 0;    // Index of the file that is being read
+    size_t        currFileRead  = 0;    // Number of streamlines read from the current file
+
+    auto resetReader = [&]() {
+        currFile.close();
+        currFileNo   = 0;
+        currFileRead = 0;
+    };
+
+    // Reads up to batchSize streamlines. Batch is empty when all the streamlines are read. Returns false if reading fails.
+    auto getBatch = [&](std::vector<Eigen::VectorXf>& batch) -> bool {
+
+        batch.clear();
+
+        while ((batch.size() < size_t(batchSize)) && (currFileNo < files.size())) {
+
+            // Move on to the next file
+            if (currFileRead == scnt[currFileNo]) {
+                currFile.close();
+                currFileNo++;
+                currFileRead = 0;
+                continue;
+            }
+
+            if (!currFile.is_open()) {
+                currFile.clear();
+                currFile.open(files[currFileNo], std::ios::binary);
+            }
+
+            const size_t count = std::min(size_t(batchSize) - batch.size(), scnt[currFileNo] - currFileRead);
+
+            bool success = false;
+            if      (dType == torch::kFloat)  success = readLatents<float>   (currFile, count, recordDim, dim, batch);
+            else if (dType == torch::kDouble) success = readLatents<double>  (currFile, count, recordDim, dim, batch);
+            else                              success = readLatents<at::Half>(currFile, count, recordDim, dim, batch);
+
+            if (!success) {
+                disp(MSG_ERROR,"Failed to read file: %s", files[currFileNo].c_str());
+                return false;
+            }
+
+            currFileRead += count;
+        }
+
+        disp(MSG_DETAIL,"Read a batch of %zu streamlines", batch.size());
         return true;
     };
 
-    if (isFile) { // If the input is a single file
-        if(!addToProcess(inp_path)) return;
-    } else { // If the input is a directory
-        std::vector<std::string> binFiles = getMatchingFiles(inp_path + "/*.bin");
-        for (auto& b : binFiles) {
-            if(!addToProcess(b)) return;
-        }
-    }
-    // ------
-
-    if (totalCnt < batchSize) batchSize = totalCnt;
-
-    // Compute number of streamlines to fetch from each file for each batch
-    std::vector<int> scnt_batch;
-    int tmpTotal = 0;
-    for (auto& c : scnt) {
-        float ratio = float(c) / float(totalCnt);
-        int cnt = ratio * float(batchSize);
-        if (cnt == 0) cnt = 1;
-        tmpTotal += cnt;
-        scnt_batch.push_back(cnt);
-    }
-
-    // Adjust the scnt_batch to ensure the total number is exactly batchSize
-    int currentTotal = tmpTotal;
-    while (currentTotal != batchSize) {
-        if (currentTotal < batchSize) {
-            // Add streamlines to the files
-            for (size_t i = 0; i < scnt_batch.size(); ++i) {
-                if (currentTotal == batchSize) break;
-                if (scnt_batch[i] < scnt[i]) {  // Ensure we do not exceed the number of available streamlines
-                    scnt_batch[i]++;
-                    currentTotal++;
-                }
-            }
-        } else if (currentTotal > batchSize) {
-            // Remove streamlines from the files with higher counts
-            for (size_t i = 0; i < scnt_batch.size(); ++i) {
-                if (currentTotal == batchSize) break;
-                if (scnt_batch[i] > 1) {  // Ensure that we keep at least one streamline per file
-                    scnt_batch[i]--;
-                    currentTotal--;
-                }
-            }
-        }
-    }
-    // ------    
-
-    // Get next batch
-    int totRead = 0;
-
-    auto resetReaders = [&]() {
-        totRead = 0;
-        for (auto f : file) {
-            f->clear();
-            f->seekg(0, std::ios::beg);
-        }
-    };
-
-    int dim = (model.getAeType() == ModelType::SAE_FINSR) ? model.getFinDim() : latDimMultiplier * model.getLatDim();
-
-    auto getBatch = [&]() -> std::vector<Eigen::VectorXf> {
-        disp(MSG_DETAIL,"Getting batch of size %d ...", batchSize);
-
-        std::vector<Eigen::VectorXf> batch;
-        batch.reserve(batchSize);
-
-        for (size_t i = 0; i < scnt_batch.size(); ++i) {
-            int streamlinesToRead = std::min(scnt_batch[i], batchSize - int(batch.size()));
-            if (streamlinesToRead <= 0) break;
-
-            std::vector<float> fileBatch(streamlinesToRead * latDimMultiplier * model.getLatDim());
-            file[i]->read(reinterpret_cast<char*>(fileBatch.data()), sizeof(float) * latDimMultiplier * model.getLatDim() * streamlinesToRead);
-
-            for (int s = 0; s < streamlinesToRead; s++) {
-                Eigen::VectorXf eigenVec = Eigen::VectorXf::Map(fileBatch.data() + s * latDimMultiplier * model.getLatDim(), dim);
-                batch.push_back(std::move(eigenVec));
-            }
-        }
-        
-        totRead += batch.size();
-        if (totRead > totalCnt) batchSize = totalCnt - totRead;
-        disp(MSG_DETAIL,"Current batchSize: %d", batchSize);
-        return batch;
-    };
-
-
-    // Compute maxIteration if needed
-    if (maxIteration < 1) maxIteration = std::ceil(float(totalCnt) / float(batchSize));    
+    // Number of batches needed to process all the streamlines
+    const size_t batchCount     = (totalCnt + batchSize - 1) / batchSize;
+    const size_t iterationCount = (maxIteration < 1) ? batchCount : std::min(batchCount, size_t(maxIteration));
 
     // Adjust maxDist based on model's distance scaling factor
     float adjMaxDist = maxDist / distScaler;
 
-    int initialBatchSize = batchSize;
-
     // Clusterer
     NIBR::Clusterer clusterer(dim, adjMaxDist, maxCenterCount, minCenterSize, shuffle);
 
-    resetReaders();
-    batchSize = initialBatchSize; 
-    
-    for (int iter = 0; iter < maxIteration; iter++) {
-        auto batch = getBatch();
+    std::vector<Eigen::VectorXf> batch;
+
+    for (size_t iter = 0; iter < iterationCount; iter++) {
+        if (!getBatch(batch)) return;
         clusterer.process(batch);
-        disp(MSG_DETAIL,"Iteration %d", iter);
+        disp(MSG_DETAIL,"Iteration: %zu / %zu", iter + 1, iterationCount);
     }
     clusterer.updateCenters();
 
-    disp(MSG_INFO,"Clustering completed. Final cluster center count: %d", clusterer.getClusterCenterCount());
+    disp(MSG_INFO,"Clustering completed. Final cluster center count: %zu", clusterer.getClusterCenterCount());
 
     // Prepare output
     std::vector<Eigen::VectorXf> clusterCenters = clusterer.getClusterCenters();
@@ -235,19 +247,18 @@ void run_autoencoder_findClusterCenters()
 
         disp(MSG_INFO, "Finding closest streamlines for %zu clusters...", clusterCenters.size());
 
-        std::vector<int>    closestStreamlineIdx(clusterCenters.size(), -1);
+        std::vector<size_t> closestStreamlineIdx(clusterCenters.size(), totalCnt); // totalCnt means not found
         std::vector<float>  closestStreamlineDst(clusterCenters.size(), std::numeric_limits<float>::max());
 
-        resetReaders();
-        batchSize       = initialBatchSize;
+        resetReader();
 
-        int currRead = 0;
+        size_t currRead = 0;
 
         std::vector<std::mutex> centerMutexes(clusterCenters.size());
         
-        for (int iter = 0; iter < maxIteration; iter++) {
+        for (size_t iter = 0; iter < iterationCount; iter++) {
             
-            auto batch = getBatch(); 
+            if (!getBatch(batch)) return;
 
             auto assign_task = [&](const NIBR::MT::TASK& task) {
 
@@ -264,19 +275,16 @@ void run_autoencoder_findClusterCenters()
             MT::MTRUN(batch.size(), assign_task);
             
             currRead += batch.size();
-            disp(MSG_DETAIL, "Assignment pass: %d / %d", iter + 1, maxIteration);
+            disp(MSG_DETAIL, "Assignment pass: %zu / %zu", iter + 1, iterationCount);
         }
 
         // Write the binary mask marking closestStreamlineIdx as 1 
         std::vector<uint8_t> mask(totalCnt, 0);
         int closeStreamlineFound = 0;
         for (size_t k = 0; k < clusterCenters.size(); ++k) {
-            if (closestStreamlineIdx[k] != -1) {
-                int globalIdx = closestStreamlineIdx[k];
-                if (globalIdx >= 0 && globalIdx < totalCnt) {
-                    mask[globalIdx] = 1;
-                    closeStreamlineFound++;
-                }
+            if (closestStreamlineIdx[k] < totalCnt) {
+                mask[closestStreamlineIdx[k]] = 1;
+                closeStreamlineFound++;
             }
         }
 
@@ -294,24 +302,23 @@ void run_autoencoder_findClusterCenters()
     }
     
 
-    // Close all the files
-    for (auto f : file) {
-        f->close();
-        delete f;
-    }
-
-
-    // Open binary file for writing the latent representation of the cluster centers
+    // Write the latent representation of the cluster centers using the data type of the model, which is what decode expects
     std::ofstream ofs(out_path, std::ios::binary);
     if (!ofs) {
         disp(MSG_ERROR,"Failed to open output file.");
         return;
     }
     
-    for (const auto& c : clusterCenters) {
-        ofs.write(reinterpret_cast<const char*>(c.data()), c.size() * sizeof(float));
-    }
+    bool written = false;
+    if      (dType == torch::kFloat)  written = writeLatents<float>   (ofs, clusterCenters);
+    else if (dType == torch::kDouble) written = writeLatents<double>  (ofs, clusterCenters);
+    else                              written = writeLatents<at::Half>(ofs, clusterCenters);
     ofs.close();
+
+    if (!written || !ofs) {
+        disp(MSG_ERROR,"Failed to write output file: %s", out_path.c_str());
+        return;
+    }
 
     // Compute and plot clustering histogram
     if (histogram) {

@@ -354,7 +354,7 @@ void run_track()
             json_file << "    \"runTimeLimit\": \"" << runTimeLimit << " min\",\n";
         
         if (idleTimeLimit == 0)
-            json_file << "    \"idleTimeLimit\": \"infinite\"\n";
+            json_file << "    \"idleTimeLimit\": \"" << DEFAULT_IDLETIMELIMIT/60 << " min\"\n"; // nibrary uses this default when the limit is not set
         else
             json_file << "    \"idleTimeLimit\": \"" << idleTimeLimit << " min\"\n";
         json_file << "  },\n";
@@ -612,7 +612,7 @@ void track(CLI::App *app)
     algorithm->add_option ("--orderOfDirections",      orderOfDirections,      "Switches direction of FOD. By default XYZ is assumed (no change). A lower case can be used to switch the direction, e.g., xYZ switches the sign of the first component. The order of components can be changed as well, e.g., yXz switches the sign of the second component while replacing it with the first, at the same time the sign of the last component is also changed.");
     algorithm->add_flag   ("--dontDiscretizeFod",      dontDiscretizeFod,      "Turns of FOD discretization. For faster tracking, Trekker by default will discretize the FOD on a sphere (using 2076 points for symmetric functions and 1004 points for asymmetric functions).");
     algorithm->add_option ("--runTimeLimit",           runTimeLimit,           "Sets the maximum allowed duration in minutes for Trekker to continue tracking. Tracking stops when time limit is reached. When tracking stops due to time limit, all the streamlines that are computed so far are written to the disk.");
-    algorithm->add_option ("--idleTimeLimit",          idleTimeLimit,          "Sets the maximum allowed duration in minutes from the computation of the last successful streamline, i.e., if no new streamlines were computed within this time, Trekker stops.");
+    algorithm->add_option ("--idleTimeLimit",          idleTimeLimit,          "Sets the maximum allowed duration in minutes from the computation of the last successful streamline, i.e., if no new streamlines were computed within this time, Trekker stops. Default=2.");
     
     
     

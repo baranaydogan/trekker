@@ -27,10 +27,10 @@ namespace CMDARGS_AUTOENCODER_FINDER {
 
     std::string outputFname = "";
 
-    int ref_amount          = 0;
-    int input_amount        = 0;
-    std::string input_vtk   = "";
-    std::string ref_vtk     = "";
+    int ref_amount              = 0;
+    int input_amount            = 0;
+    std::string input_vtk       = "";
+    std::string ref_vtk         = "";
     std::string input_vtk_out   = "";
     std::string ref_vtk_out     = "";
     bool skipSort               = false;

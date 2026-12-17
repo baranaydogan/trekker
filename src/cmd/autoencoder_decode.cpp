@@ -23,6 +23,7 @@ namespace CMDARGS_AUTOENCODER_DECODE {
     bool  useCPU            = false;
     bool  skip              = false;
     bool  tck               = false;
+    bool  vtk               = false;
     float resampleStepSize  = 0.0;
     
     int   numberOfThreads   =  0;
@@ -83,7 +84,8 @@ void run_autoencoder_decode()
     for (auto& t : files) {
 
         std::string filename = std::filesystem::path(t).filename().string();
-        auto out = out_path + "/" + removeFileExtension(filename) + ((tck)?".tck":".vtk");
+
+        auto out = out_path + "/" + removeFileExtension(filename) + ((tck)?".tck":((vtk)?".vtk":".trx"));
 
         if (!skip && !parseForceOutput(out,force)) return;
     }
@@ -91,7 +93,7 @@ void run_autoencoder_decode()
     for (auto& t : files) {
 
         std::string filename = std::filesystem::path(t).filename().string();
-        auto out = out_path + "/" + removeFileExtension(filename) + ((tck)?".tck":".vtk");
+        auto out = out_path + "/" + removeFileExtension(filename) + ((tck)?".tck":((vtk)?".vtk":".trx"));
 
         if (existsFile(out) && skip) {
             disp(MSG_INFO, "Skipping %s -> %s", filename.c_str(),out.c_str());    
@@ -116,7 +118,7 @@ void autoencoder_decode(CLI::App* app)
     app->add_option("<input>",               inp_path,           "Input path. Either latent space representations of streamlines (.bin) or a folder containing laten representations.")
         ->required();
      
-    app->add_option("<output>",              out_path,           "Output path. Either a tractogram file (.vtk,.tck) or a folder.")
+    app->add_option("<output>",              out_path,           "Output path. Either a tractogram file (.trx, .vtk, .tck) or a folder.")
         ->required();
 
     app->add_option("--resampleStepSize,-r", resampleStepSize,   "Resample step size. If no value is provided, no resampling is done, and the output streamlines will have the number of points determined by the model.");
@@ -124,7 +126,8 @@ void autoencoder_decode(CLI::App* app)
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");
     
     app->add_flag("--skip, -s",              skip,               "Skip if the output exists.");
-    app->add_flag("--tck, -t",               tck,                "Write .tck files instead of the default .vtk");
+    app->add_flag("--tck",                   tck,                "Write .tck files instead of the default .trx");
+    app->add_flag("--vtk",                   vtk,                "Write .vtk files instead of the default .trx");
 
     app->add_option("--batchSize, -b",       batchSize,          "Batch size. Default: 512.");
     app->add_flag("--useCPU, -c",            useCPU,             "Use only CPU without checking any available GPUs.");
