@@ -35,7 +35,7 @@ jobs:
         echo "artifact_id=$artifact_id" >> $GITHUB_OUTPUT
       
     - name: Download Trekker Executable
-      uses: actions/github-script@v6
+      uses: actions/github-script@v9
       if: ${{ steps.get_artifact.outputs.artifact_id != '' }}
       id: download
       with:
@@ -111,7 +111,7 @@ jobs:
         echo "artifact_id=$artifact_id" >> $GITHUB_OUTPUT
       
     - name: Download Trekker Executable
-      uses: actions/github-script@v6
+      uses: actions/github-script@v9
       if: ${{ steps.get_artifact.outputs.artifact_id != '' }}
       id: download
       with:
@@ -197,7 +197,7 @@ jobs:
         echo "artifact_id=$artifact_id" >> $GITHUB_OUTPUT
 
     - name: Download Trekker Executable
-      uses: actions/github-script@v6
+      uses: actions/github-script@v9
       if: ${{ steps.get_artifact.outputs.artifact_id != '' }}
       id: download
       with:
