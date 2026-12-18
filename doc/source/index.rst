@@ -158,7 +158,7 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
            <td style="padding: 8px;">Merges tractograms or surface meshes.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px;"><strong><a href="../commands/prepSuper.html">prepSuper</a></strong></td>
+           <td style="padding: 8px;"><strong><a href="../commands/prepSuperpeaks.html">prepSuperpeaks</a></strong></td>
            <td style="padding: 8px;">Generates surface based priors for superficial fiber tracking (experimental).</td>
        </tr>
        <tr>
@@ -422,7 +422,7 @@ August 6\ :sup:`th`, 2024
    commands/img2track.rst
    commands/info.rst
    commands/merge.rst
-   commands/prepSuper.rst
+   commands/prepSuperpeaks.rst
    commands/prepXact.rst
    commands/purifibre.rst
    commands/resample.rst

@@ -1,9 +1,9 @@
-prepSuper (experimental)
-========================
+prepSuperpeaks (experimental)
+=============================
 
 generates surface based priors for superficial fiber tracking
 
-prepSuper output can be used for improved superficial fiber tracking using the :doc:`track` command.
+prepSuperpeaks output can be used for improved superficial fiber tracking using the :doc:`track` command.
 
 Both hemispheres are processed when a Freesurfer folder is provided. Otherwise, a single white matter surface is processed, which requires the ``--inp_surface``, ``--inp_ref_image`` and ``--inp_labels`` options. At least one output must be specified.
 
@@ -13,7 +13,7 @@ Both hemispheres are processed when a Freesurfer folder is provided. Otherwise, 
 
 .. code-block:: bash
 
-    ./trekker prepSuper [OPTIONS] [<Freesurfer_folder>]
+    ./trekker prepSuperpeaks [OPTIONS] [<Freesurfer_folder>]
 
 |
 

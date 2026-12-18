@@ -38,7 +38,7 @@ int main(int argc, char *argv[]) {
     img2track(app.add_subcommand("img2track", ""));
     info(app.add_subcommand("info", ""));
     merge(app.add_subcommand("merge", ""));
-    prepSuper(app.add_subcommand("prepSuper", ""));
+    prepSuperpeaks(app.add_subcommand("prepSuperpeaks", ""));
     prepXact(app.add_subcommand("prepXact", ""));
     purifibre(app.add_subcommand("purifibre", ""));
     resample(app.add_subcommand("resample", ""));
@@ -65,7 +65,7 @@ int main(int argc, char *argv[]) {
         "img2track",
         "info", 
         "merge",
-        "prepSuper",
+        "prepSuperpeaks",
         "prepXact",
         "purifibre",
         "resample",

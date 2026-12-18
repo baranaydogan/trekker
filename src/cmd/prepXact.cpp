@@ -167,22 +167,27 @@ void run_prepXact()
     auto surf = prepXact(fsFolder,fslFirstFolder,&abn_surf,cereDistThresh,enlargeBrainStem,inferiorBrainStemCutLevel,faceArea,opt);
 
 
-    // Write outputs
-    surf[0].write(out_COMBINED);
+    // Nothing is written if the preparation failed
+    if (surf.empty() || (surf[0].nv == 0)) {
+        disp(MSG_ERROR,"Failed to prepare XACT surfaces. No output is written.");
+        return;
+    }
 
-    if (out_L_WM     != "")  surf[1].write(out_L_WM);
-    if (out_R_WM     != "")  surf[2].write(out_R_WM);
-    if (out_L_GM     != "")  surf[3].write(out_L_GM);
-    if (out_R_GM     != "")  surf[4].write(out_R_GM);
-    if (out_L_SUB    != "")  surf[5].write(out_L_SUB);
-    if (out_R_SUB    != "")  surf[6].write(out_R_SUB);
-    if (out_CSF      != "")  surf[7].write(out_CSF);
-    if (out_CER_WM   != "")  surf[8].write(out_CER_WM);
-    if (out_CER_GM   != "")  surf[9].write(out_CER_GM);
-    if (out_BS       != "")  surf[10].write(out_BS);
-    if (out_I_BS     != "")  surf[11].write(out_I_BS);
-    if (out_ABN      != "")  surf[12].write(out_ABN);
-    if (out_BG       != "")  surf[13].write(out_BG);
+
+    // Write outputs
+    const std::vector<std::string> outputs = {out_COMBINED,out_L_WM,out_R_WM,out_L_GM,out_R_GM,out_L_SUB,out_R_SUB,out_CSF,out_CER_WM,out_CER_GM,out_BS,out_I_BS,out_ABN,out_BG};
+
+    for (size_t i = 0; i < outputs.size(); i++) {
+        if (outputs[i] == "") continue;
+        if (surf[i].nv == 0) {
+            disp(MSG_WARN,"Surface is empty, skipping output: %s", outputs[i].c_str());
+            continue;
+        }
+        if (!surf[i].write(outputs[i])) {
+            disp(MSG_ERROR,"Failed to write %s", outputs[i].c_str());
+            return;
+        }
+    }
 
     return;
 

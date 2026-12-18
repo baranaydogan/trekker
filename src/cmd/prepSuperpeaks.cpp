@@ -2,7 +2,7 @@
 
 using namespace NIBR;
 
-namespace CMDARGS_PREPSUPER {
+namespace CMDARGS_PREPSUPERPEAKS {
 
     std::string fsPath;
 
@@ -30,9 +30,9 @@ namespace CMDARGS_PREPSUPER {
     bool force              = false;
 }
 
-using namespace CMDARGS_PREPSUPER;
+using namespace CMDARGS_PREPSUPERPEAKS;
 
-void run_prepSuper()
+void run_prepSuperpeaks()
 {
 
     // Parse common options
@@ -244,12 +244,12 @@ void run_prepSuper()
 
 }
 
-void prepSuper(CLI::App* app)
+void prepSuperpeaks(CLI::App* app)
 {
 
     app->formatter(std::make_shared<CustomHelpFormatter>());
 
-    const std::string info = "prepSuper output can be used for improved superficial fiber tracking using the \033[1mtrack\033[0m command.";
+    const std::string info = "prepSuperpeaks output can be used for improved superficial fiber tracking using the \033[1mtrack\033[0m command.";
 
     setInfo(app,info);
 
@@ -288,6 +288,6 @@ void prepSuper(CLI::App* app)
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
     
-    app->callback(run_prepSuper);
+    app->callback(run_prepSuperpeaks);
 
 }

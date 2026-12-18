@@ -133,8 +133,9 @@ for folder in ("surf", "label", "mri"):
 freesurfer_ball("lh", -16.0)
 freesurfer_ball("rh", 16.0)
 mgh = struct.pack(">7ih", 1, 64, 64, 64, 1, 0, 0, 1) + struct.pack(">15f", 1, 1, 1, -1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
-with gzip.open(os.path.join(out_dir, "fs", "mri", "orig.mgz"), "wb") as f:
-    f.write(mgh.ljust(284, b"\0") + bytes(64 ** 3))
+for name in ("orig.mgz", "aparc+aseg.mgz"):
+    with gzip.open(os.path.join(out_dir, "fs", "mri", name), "wb") as f:
+        f.write(mgh.ljust(284, b"\0") + bytes(64 ** 3))
 write("bad.label", "#!ascii label\n1\n1000000  0.0  0.0  0.0 0.0\n")
 
 print("Created the test inputs in %s" % out_dir)
