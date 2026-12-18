@@ -191,7 +191,7 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; border-bottom: 1px solid #000;"><strong><a href="../commands/transform.html">transform</a></strong></td>
-           <td style="padding: 8px; border-bottom: 1px solid #000;">Applies a transform on an input tractogram.</td>
+           <td style="padding: 8px; border-bottom: 1px solid #000;">Applies a transform on a tractogram or a surface mesh.</td>
        </tr>
    </table>
 

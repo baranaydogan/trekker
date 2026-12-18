@@ -59,6 +59,8 @@ write("point_ids.int",    struct.pack("<%di" % P, *range(P)))
 rows = "0 -1 0 10\n1 0 0 -20\n0 0 1 30\n"
 write("transform.txt", rows + "0 0 0 1\n")
 write("transform.mat", "header line\n" + rows)
+write("reflection.txt", "-1 0 0 10\n0 1 0 -20\n0 0 1 30\n0 0 0 1\n")
+write("transform_invalid.txt", "this is not a transform\n")
 
 # --- Face densities, and vertex densities/labels for L_LGN.vtk ---
 NF, NV = count("L_LGN.vtk", b"POLYGONS"), count("L_LGN.vtk", b"POINTS")

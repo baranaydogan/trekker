@@ -20,13 +20,38 @@ namespace CMDARGS_TRANSFORM {
 
 using namespace CMDARGS_TRANSFORM;
 
+static float determinant(const float (&M)[4][4])
+{
+    return M[0][0]*(M[1][1]*M[2][2]-M[1][2]*M[2][1]) - M[0][1]*(M[1][0]*M[2][2]-M[1][2]*M[2][0]) + M[0][2]*(M[1][0]*M[2][1]-M[1][1]*M[2][0]);
+}
+
+static void transformSurface(float (&M)[4][4])
+{
+
+    NIBR::Surface surf;
+    if (!readSurface(surf,inp_fname,true)) return;
+
+    if (!surf.fields.empty() && (getFileExtension(out_fname) != "vtk")) {
+        disp(MSG_WARN, "Fields of the surface mesh are not written to the output. Fields are only supported in .vtk files.");
+    }
+
+    float* rows[4] = {M[0],M[1],M[2],M[3]};
+    surf.applyAffineTransform(rows);
+
+    // Reflections turn the mesh inside out. This is corrected, so that the normals of the output point to the same side as the input.
+    if (determinant(M) < 0) surf.flipNormalsOfFaces();
+
+    if (surf.write(out_fname)) disp(MSG_INFO, "Surface mesh written to: %s", out_fname.c_str());
+}
 
 void run_transform()
 {
 
     parseCommon(numberOfThreads,verbose);
     if (!parseForceOutput(out_fname,force,{inp_fname, trans})) return;
-    if (!ensureNoTrk(out_fname)) return;
+
+    const bool isSurface = isSurfaceFile(inp_fname);
+    if (isSurface ? !ensureSURF(out_fname) : !ensureNoTrk(out_fname)) return;
 
     std::ifstream file;
     file.open(trans.c_str());
@@ -70,6 +95,12 @@ void run_transform()
         disp(MSG_DETAIL, "[%.2f %.2f %.2f %.2f]", M[i][0],M[i][1],M[i][2],M[i][3]);
     }
 
+    // This is also the case when the file can't be read, or its format is not supported
+    if (!(std::fabs(determinant(M)) > 0)) {
+        disp(MSG_ERROR, "Can't read a valid transform from: %s", trans.c_str());
+        return;
+    }
+
     if (invert) {
         float tmp[4][4];
         NIBR::inverseAffine(M,tmp);
@@ -83,6 +114,10 @@ void run_transform()
         }
     }
 
+    if (isSurface) {
+        transformSurface(M);
+        return;
+    }
 
     NIBR::TractogramReader reader(inp_fname);
     if (!reader.isReady()) return;
@@ -128,9 +163,9 @@ void run_transform()
 void transform(CLI::App* app) 
 {  
 
-    app->description("transform tractogram");
+    app->description("transforms tractograms and surface meshes");
 
-    app->add_option("<input_tractogram>",       inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk)")
+    app->add_option("<input>",                  inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)")
         ->required()
         ->check(CLI::ExistingFile);
 
@@ -138,7 +173,7 @@ void transform(CLI::App* app)
         ->required()
         ->check(CLI::ExistingFile);
 
-    app->add_option("<output_tractogram>",      out_fname,          "Output tractogram (.trx, .vtk, .tck)")
+    app->add_option("<output>",                 out_fname,          "Output tractogram (.trx, .vtk, .tck), or surface mesh (.vtk, .gii)")
         ->required();
 
     app->add_flag("--invert, -i",               invert,             "Apply inverse of the transform");
@@ -146,6 +181,8 @@ void transform(CLI::App* app)
     app->add_option("--numberOfThreads, -n",    numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",            verbose,            "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",                force,              "Force overwriting of existing file");
+
+    setInfo(app, "The input can be a tractogram or a surface mesh, which is detected automatically. Fields of surface meshes are kept when both the input and the output are .vtk files. Values of the fields are not transformed.");
 
     app->callback(run_transform);
     

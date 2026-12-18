@@ -1033,6 +1033,41 @@ python "%batchDir%check_output.py" fails "%batchDir%trekker_win.exe" surface dif
 echo.
 
 echo "=========="
+echo "===Test 61: transform with surface meshes"
+echo "=========="
+echo.
+call "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\ts_input.vtk" -v error
+call "%batchDir%trekker_win.exe" fieldImport "%out_dir%\ts_input.vtk" "%out_dir%\inputs\vert_ones.int" VERTEX int 1 ones -v error
+call "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\transform.txt" "%out_dir%\ts_txt.vtk" -v error
+call "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\transform.mat" "%out_dir%\ts_mat.vtk" -v error
+call "%batchDir%trekker_win.exe" transform "%out_dir%\ts_txt.vtk" "%out_dir%\inputs\transform.txt" "%out_dir%\ts_back.vtk" --invert -v error
+call "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\reflection.txt" "%out_dir%\ts_reflect.vtk" -v error
+call "%batchDir%trekker_win.exe" transform "%out_dir%\ts_reflect.vtk" "%out_dir%\inputs\reflection.txt" "%out_dir%\ts_reflect_back.vtk" --invert -v error
+echo --- Bounding box of the input is -32.71 -22.36 -29.77 -16.88 -9.68 2.95 ---
+python "%batchDir%check_output.py" bounds "%batchDir%trekker_win.exe" "%out_dir%\ts_txt.vtk" 26.88 39.77 -52.71 -42.36 20.32 32.95
+python "%batchDir%check_output.py" bounds "%batchDir%trekker_win.exe" "%out_dir%\ts_reflect.vtk" 32.36 42.71 -49.77 -36.88 20.32 32.95
+python "%batchDir%check_output.py" bounds "%batchDir%trekker_win.exe" "%out_dir%\ts_back.vtk" -32.71 -22.36 -29.77 -16.88 -9.68 2.95
+python "%batchDir%check_output.py" bounds "%batchDir%trekker_win.exe" "%out_dir%\ts_reflect_back.vtk" -32.71 -22.36 -29.77 -16.88 -9.68 2.95
+python "%batchDir%check_output.py" same "%out_dir%\ts_txt.vtk" "%out_dir%\ts_mat.vtk"
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ts_txt.vtk" 402
+echo --- Volume should stay positive after a reflection ---
+python "%batchDir%check_output.py" volume "%batchDir%trekker_win.exe" "%out_dir%\ts_reflect.vtk" 455 459
+python "%batchDir%check_output.py" volume "%batchDir%trekker_win.exe" "%out_dir%\ts_txt.vtk" 455 459
+echo --- Fields should be kept ---
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" fieldExport "%out_dir%\ts_txt.vtk" "%out_dir%\ts_ones.csv" --fields ones --skipFieldNames
+python "%batchDir%check_output.py" lines "%out_dir%\ts_ones.csv" 402
+echo --- Other formats and errors ---
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\transform.txt" "%out_dir%\ts_txt.gii"
+python "%batchDir%check_output.py" bounds "%batchDir%trekker_win.exe" "%out_dir%\ts_txt.gii" 26.88 39.77 -52.71 -42.36 20.32 32.95
+python "%batchDir%check_output.py" message "only vtk/gii are supported" "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\transform.txt" "%out_dir%\ts_bad.tck"
+python "%batchDir%check_output.py" message "is also an input" "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\transform.txt" "%out_dir%\ts_input.vtk" -f
+python "%batchDir%check_output.py" message "valid transform" "%batchDir%trekker_win.exe" transform "%out_dir%\ts_input.vtk" "%out_dir%\inputs\transform_invalid.txt" "%out_dir%\ts_bad.vtk"
+python "%batchDir%check_output.py" message "valid transform" "%batchDir%trekker_win.exe" transform "%test_data_dir%\random_1K.vtk" "%out_dir%\inputs\transform_invalid.txt" "%out_dir%\ts_bad.vtk"
+python "%batchDir%check_output.py" message "valid transform" "%batchDir%trekker_win.exe" transform "%test_data_dir%\random_1K.vtk" "%out_dir%\inputs\vert_ones.int" "%out_dir%\ts_bad.vtk"
+python "%batchDir%check_output.py" missing "%out_dir%\ts_bad.vtk"
+echo.
+
+echo "=========="
 echo "===Completed tests"
 echo "=========="
 echo.

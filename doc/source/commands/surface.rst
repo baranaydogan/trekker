@@ -5,7 +5,7 @@ surface mesh commands
 
 Surface meshes can be read in .vtk, .gii, and Freesurfer (.orig, .pial, .white, .inflated, .sphere, .smoothwm) formats, and written in .vtk and .gii formats. Use :doc:`info` to display information about a surface mesh.
 
-The :doc:`convert`, :doc:`diff`, :doc:`fieldExport`, :doc:`fieldImport`, :doc:`fieldRemove` and :doc:`merge` commands work with both tractograms and surface meshes.
+The :doc:`convert`, :doc:`diff`, :doc:`fieldExport`, :doc:`fieldImport`, :doc:`fieldRemove`, :doc:`merge` and :doc:`transform` commands work with both tractograms and surface meshes.
 
 |
 

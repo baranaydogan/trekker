@@ -1,7 +1,9 @@
 transform
 =========
 
-transform tractogram
+transforms tractograms and surface meshes
+
+The input can be a tractogram or a surface mesh, which is detected automatically. Fields of surface meshes are kept when both the input and the output are .vtk files. Values of the fields are not transformed.
 
 |
 
@@ -9,20 +11,20 @@ transform tractogram
 
 .. code-block:: bash
 
-    ./trekker transform [OPTIONS] <input tractogram> <transform> <output tractogram>
+    ./trekker transform [OPTIONS] <input> <transform> <output>
 
 |
 
 **Positionals**
 
-- `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.trx, .vtk, .tck, .trk)
+- `<input> TEXT:FILE REQUIRED`
+  Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
 
 - `<transform> TEXT:FILE REQUIRED`
   4x4 transform matrix (.mat, .txt). (.mat is ANTs' format.)
 
-- `<output tractogram> TEXT REQUIRED`
-  Output tractogram (.trx, .vtk, .tck)
+- `<output> TEXT REQUIRED`
+  Output tractogram (.trx, .vtk, .tck), or surface mesh (.vtk, .gii)
 
 |
 
