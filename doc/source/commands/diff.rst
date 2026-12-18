@@ -1,7 +1,9 @@
 diff
 ====
 
-finds different streamlines between two tractograms
+finds the differences between two tractograms or two surface meshes
+
+Inputs are detected automatically. For surface meshes, vertices of the input that overlap with those of the reference are removed.
 
 |
 
@@ -9,17 +11,17 @@ finds different streamlines between two tractograms
 
 .. code-block:: bash
 
-    ./trekker diff [OPTIONS] <input tractogram> <reference tractogram>
+    ./trekker diff [OPTIONS] <input> <reference>
 
 |
 
 **Positionals**
 
-- `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck)
+- `<input> TEXT:FILE REQUIRED`
+  Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
 
-- `<reference tractogram> TEXT:FILE REQUIRED`
-  Reference tractogram (.vtk, .tck)
+- `<reference> TEXT:FILE REQUIRED`
+  Reference, which must be a tractogram if the input is a tractogram, and a surface mesh if the input is a surface mesh
 
 |
 
@@ -34,11 +36,11 @@ finds different streamlines between two tractograms
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">-d, --out_diff TEXT</td>
-           <td style="padding: 8px;">Output streamlines of input tractogram that does not exist in the reference (.vtk, .tck).</td>
+           <td style="padding: 8px;">Output streamlines of input tractogram that does not exist in the reference (.trx, .vtk, .tck). For surface meshes, output without the vertices that overlap with those of the reference (.vtk, .gii).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-s, --out_same TEXT</td>
-           <td style="padding: 8px;">Output streamlines of input tractogram that exists in the reference (.vtk, .tck).</td>
+           <td style="padding: 8px;">Output streamlines of input tractogram that exists in the reference (.trx, .vtk, .tck). Only available for tractograms.</td>
        </tr>
    </table>
 

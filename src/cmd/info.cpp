@@ -46,85 +46,62 @@ void run_info()
     disp(MSG_DETAIL, "Not an image");
 
     // Tractogram
-    if ((ext == "vtk") ||
-        (ext == "tck") ||
+    if ((ext == "tck") ||
         (ext == "trk") ||
-        (ext == "trx")) {
+        (ext == "trx") ||
+        ((ext == "vtk") && !isSurfaceFile(inp_fname))) {
 
-        bool isTractogram = false;
         bool isTrx = (ext == "trx");
-
-        // The file can also be a surface, so errors are not counted here
-        const std::size_t errorCount = NIBR::ERROR_COUNT();
-        NIBR::disableTerminalOutput();
         NIBR::TractogramReader tractogram(inp_fname, false, isTrx);
-        NIBR::enableTerminalOutput();
-        if (ext == "vtk") NIBR::ERROR_COUNT() = errorCount;
 
-        if (tractogram.isReady()) {
-
-            if ((ext=="tck") || (ext == "trk") || (ext == "trx")) {
-                isTractogram = true;
-            } else {
-                if (tractogram.numberOfStreamlines  > 0) {
-                    isTractogram = true;
-                } else {
-                    // This can be a surface, or a tractogram without any streamlines
-                    NIBR::disableTerminalOutput();
-                    NIBR::Surface surf(inp_fname);
-                    NIBR::enableTerminalOutput();
-                    NIBR::ERROR_COUNT() = errorCount;
-                    isTractogram = (surf.nv < 1);
-                }
-            }
-
-        }
-
-        if (isTractogram) {
-            disp(MSG_DETAIL, "Tractogram");
-            tractogram.printInfo();
-
-            // TRX: print DPS/DPV fields and groups
-            if (isTrx) {
-                const auto& fields = tractogram.getTrxFields();
-                if (!fields.empty()) {
-                    disp(MSG_INFO, "Fields (%zu):", fields.size());
-                    for (const auto& f : fields) {
-                        const char* ownerStr = (f.owner == NIBR::STREAMLINE_OWNER) ? "DPS" : "DPV";
-                        disp(MSG_INFO, "  %-20s  %s  dim=%d", f.name.c_str(), ownerStr, f.dimension);
-                    }
-                }
-                auto groups = tractogram.getGroups();
-                if (!groups.empty()) {
-                    disp(MSG_INFO, "Groups (%zu):", groups.size());
-                    for (const auto& kv : groups)
-                        disp(MSG_INFO, "  %-20s  %zu streamlines", kv.first.c_str(), kv.second.size());
-                }
-            }
-
-            disp(MSG_DETAIL,"Computing and plotting streamline length histogram.");
-
-            int N = 13;
-            std::vector<float> bins(N);
-            for (int n = 0; n < N; n++) {
-                bins[n] = 20.0f * float(n);
-            }
-
-            std::cout << std::endl;
-            auto [isCorrupted,streamlineLengths,numberOfPoints,aveStepSize,stdStepSize] = getTractogramStats(&tractogram);
-
-            if (isCorrupted) {
-                disp(MSG_INFO,"Corrupted streamline detected.");
-            } else {
-                disp(MSG_INFO,"No corruption detected.");
-                disp(MSG_INFO,"Number of points: %lu",numberOfPoints);
-                disp(MSG_INFO,"Mean±Std of step size: %.4f±%.4f",aveStepSize,stdStepSize);
-                auto binCounts = create_histogram(streamlineLengths,bins);
-                NIBR::plot_histogram("Streamline length histogram",bins,binCounts);
-            }
-
+        if (!tractogram.isReady()) {
+            disp(MSG_ERROR, "Can't read file: %s", inp_fname.c_str());
             return;
         }
+
+        disp(MSG_DETAIL, "Tractogram");
+        tractogram.printInfo();
+
+        // TRX: print DPS/DPV fields and groups
+        if (isTrx) {
+            const auto& fields = tractogram.getTrxFields();
+            if (!fields.empty()) {
+                disp(MSG_INFO, "Fields (%zu):", fields.size());
+                for (const auto& f : fields) {
+                    const char* ownerStr = (f.owner == NIBR::STREAMLINE_OWNER) ? "DPS" : "DPV";
+                    disp(MSG_INFO, "  %-20s  %s  dim=%d", f.name.c_str(), ownerStr, f.dimension);
+                }
+            }
+            auto groups = tractogram.getGroups();
+            if (!groups.empty()) {
+                disp(MSG_INFO, "Groups (%zu):", groups.size());
+                for (const auto& kv : groups)
+                    disp(MSG_INFO, "  %-20s  %zu streamlines", kv.first.c_str(), kv.second.size());
+            }
+        }
+
+        disp(MSG_DETAIL,"Computing and plotting streamline length histogram.");
+
+        int N = 13;
+        std::vector<float> bins(N);
+        for (int n = 0; n < N; n++) {
+            bins[n] = 20.0f * float(n);
+        }
+
+        std::cout << std::endl;
+        auto [isCorrupted,streamlineLengths,numberOfPoints,aveStepSize,stdStepSize] = getTractogramStats(&tractogram);
+
+        if (isCorrupted) {
+            disp(MSG_INFO,"Corrupted streamline detected.");
+        } else {
+            disp(MSG_INFO,"No corruption detected.");
+            disp(MSG_INFO,"Number of points: %lu",numberOfPoints);
+            disp(MSG_INFO,"Mean±Std of step size: %.4f±%.4f",aveStepSize,stdStepSize);
+            auto binCounts = create_histogram(streamlineLengths,bins);
+            NIBR::plot_histogram("Streamline length histogram",bins,binCounts);
+        }
+
+        return;
 
     }
     disp(MSG_DETAIL, "Not a tractogram");

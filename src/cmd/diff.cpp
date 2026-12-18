@@ -16,6 +16,30 @@ namespace CMDARGS_DIFF {
 using namespace CMDARGS_DIFF;
 
 
+static void diffSurfaces()
+{
+
+    if (!out_same_fname.empty()) {
+        disp(MSG_ERROR,"The --out_same option is only available for tractograms.");
+        return;
+    }
+
+    if (!ensureSURF(out_diff_fname) || !parseForceOutput(out_diff_fname,force,{inp_fname, ref_fname})) return;
+
+    NIBR::Surface surf1, surf2;
+    if (!readSurface(surf1,inp_fname)) return;
+    if (!readSurface(surf2,ref_fname)) return;
+
+    NIBR::Surface out = surfDiff(surf1,surf2);
+
+    if ((out.nv < 1) || (out.nf < 1)) {
+        disp(MSG_ERROR,"Nothing is left of the input surface mesh. The output is not written.");
+        return;
+    }
+
+    if (out.write(out_diff_fname)) disp(MSG_INFO, "Surface mesh written to: %s", out_diff_fname.c_str());
+}
+
 void run_diff()
 {
 
@@ -23,6 +47,17 @@ void run_diff()
 
     if (out_diff_fname=="" && out_same_fname=="") {
         disp(MSG_ERROR,"Either out_diff or out_same has to be defined.");
+        return;
+    }
+
+    const bool isInpSurface = isSurfaceFile(inp_fname);
+    if (isInpSurface != isSurfaceFile(ref_fname)) {
+        disp(MSG_ERROR,"Input and reference must be either both tractograms or both surface meshes.");
+        return;
+    }
+
+    if (isInpSurface) {
+        diffSurfaces();
         return;
     }
 
@@ -131,18 +166,18 @@ void run_diff()
 void diff(CLI::App* app)
 {
 
-    app->description("finds different streamlines between two tractograms");
+    app->description("finds the differences between two tractograms or two surface meshes");
 
-    app->add_option("<input_tractogram>",     inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk)")
+    app->add_option("<input>",                inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)")
         ->required()
         ->check(CLI::ExistingFile);
     
-    app->add_option("<reference_tractogram>", ref_fname,          "Reference tractogram (.trx, .vtk, .tck, .trk)")
+    app->add_option("<reference>",            ref_fname,          "Reference, which must be a tractogram if the input is a tractogram, and a surface mesh if the input is a surface mesh")
         ->required()
         ->check(CLI::ExistingFile);
 
-    app->add_option("--out_diff, -d",         out_diff_fname,     "Output streamlines of input tractogram that does not exist in the reference (.trx, .vtk, .tck)");
-    app->add_option("--out_same, -s",         out_same_fname,     "Output streamlines of input tractogram that exists in the reference (.trx, .vtk, .tck)");
+    app->add_option("--out_diff, -d",         out_diff_fname,     "Output streamlines of input tractogram that does not exist in the reference (.trx, .vtk, .tck). For surface meshes, output without the vertices that overlap with those of the reference (.vtk, .gii).");
+    app->add_option("--out_same, -s",         out_same_fname,     "Output streamlines of input tractogram that exists in the reference (.trx, .vtk, .tck). Only available for tractograms.");
 
     app->add_option("--numberOfThreads, -n",  numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",          verbose,            "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");

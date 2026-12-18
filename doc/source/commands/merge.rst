@@ -1,7 +1,9 @@
 merge
 =====
 
-merges tractograms
+merges tractograms or surface meshes
+
+Inputs can be tractograms or surface meshes, which are detected automatically. Only the meshes are merged for surfaces. Fields of the input surfaces are not written to the output.
 
 |
 
@@ -9,14 +11,14 @@ merges tractograms
 
 .. code-block:: bash
 
-    ./trekker merge [OPTIONS] <output>
+    ./trekker merge [OPTIONS] <output> --include <input 1> <input 2> ...
 
 |
 
 **Positionals**
 
 - `<output> TEXT REQUIRED`
-  Output tractogram (.trx, .vtk, .tck). It can't be one of the included files, also when it matches a wildcard. Use ``--exclude`` in that case.
+  Output tractogram (.trx, .vtk, .tck) or surface mesh (.vtk, .gii). It can't be one of the included files, also when it matches a wildcard. Use ``--exclude`` in that case.
 
 |
 
@@ -31,11 +33,15 @@ merges tractograms
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">-i,--include</td>
-           <td style="padding: 8px;">List of tractograms or wildcards (.trx, .vtk, .tck, .trk) to include in the output, e.g.1. inp1.vtk inp2.tck, e.g.2. inp*.vtk, e.g.3. inp1*.tck inp2*.vtk</td>
+           <td style="padding: 8px;">List of files or wildcards to include in the output. They must be either all tractograms (.trx, .vtk, .tck, .trk) or all surface meshes (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm), e.g.1. inp1.vtk inp2.tck, e.g.2. inp*.vtk, e.g.3. inp1*.tck inp2*.vtk</td>
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">-e,--exclude</td>
-           <td style="padding: 8px;">List of tractograms or wildcards to exclude. These files are excluded even if they match the input wildcards</td>
+           <td style="padding: 8px;">List of files or wildcards to exclude. These files are excluded even if they match the input wildcards</td>
+       </tr>
+       <tr>
+           <td style="padding: 8px; font-weight: 500;">-g,--glue</td>
+           <td style="padding: 8px;">Glues the boundaries of two open surface meshes. Requires exactly two surface meshes, without wildcards or the --exclude option.</td>
        </tr>
    </table>
 

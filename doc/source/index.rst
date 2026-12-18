@@ -119,11 +119,11 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/convert.html">convert</a></strong></td>
-           <td style="padding: 8px;">Converts tractogram file formats (.vtk, .tck, .trk).</td>
+           <td style="padding: 8px;">Converts tractogram and surface mesh file formats.</td>
        </tr>
        <tr>
            <td style="padding: 8px;"><strong><a href="../commands/diff.html">diff</a></strong></td>
-           <td style="padding: 8px;">Finds different streamlines between two tractograms.</td>
+           <td style="padding: 8px;">Finds the differences between two tractograms or two surface meshes.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/dMRI.html">dMRI</a></strong></td>
@@ -131,15 +131,15 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
        </tr>
        <tr>
            <td style="padding: 8px;"><strong><a href="../commands/fieldExport.html">fieldExport</a></strong></td>
-           <td style="padding: 8px;">Exports a selected vtk field from a tractogram (.vtk only).</td>
+           <td style="padding: 8px;">Exports fields from a tractogram (.trx, .vtk) or a surface mesh (.vtk).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/fieldImport.html">fieldImport</a></strong></td>
-           <td style="padding: 8px;">Adds a new vtk field with values read from a file (.vtk only).</td>
+           <td style="padding: 8px;">Adds a new field to a tractogram (.trx, .vtk) or a surface mesh (.vtk) with values read from a file.</td>
        </tr>
        <tr>
            <td style="padding: 8px;"><strong><a href="../commands/fieldRemove.html">fieldRemove</a></strong></td>
-           <td style="padding: 8px;">Removes a vtk field from a tractogram (.vtk only).</td>
+           <td style="padding: 8px;">Removes a field from a tractogram (.trx, .vtk) or a surface mesh (.vtk).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/filter.html">filter</a></strong></td>
@@ -155,7 +155,7 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
        </tr>
        <tr>
            <td style="padding: 8px;"><strong><a href="../commands/merge.html">merge</a></strong></td>
-           <td style="padding: 8px;">Merges two tractograms, optionally ignoring duplicates.</td>
+           <td style="padding: 8px;">Merges tractograms or surface meshes.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/prepXact.html">prepXact</a></strong></td>

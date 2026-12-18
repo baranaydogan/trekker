@@ -4,6 +4,7 @@ Usage: python3 check_output.py <check> <arguments>
 
   count   <trekker> <tractogram> <N> [<N max>]   number of streamlines is N (or between N and N max)
   points  <trekker> <tractogram> <N> [<N max>]   number of points is N (or between N and N max)
+  vertices <trekker> <surface> <N> [<N max>]     number of vertices is N (or between N and N max)
   samecount <trekker> <tractogram 1> <tractogram 2>  tractograms have the same number of streamlines
   field   <trekker> <tractogram> <name>          tractogram has the field
   nofield <trekker> <tractogram> <name>          tractogram doesn't have the field
@@ -71,6 +72,8 @@ def run(check, args):
         return n1 == n2, "found %d and %d" % (n1, n2)
     if check == "points":
         return in_range(number(info(args[0], args[1]), "Number of points"), args[2:])
+    if check == "vertices":
+        return in_range(number(info(args[0], args[1]), "Vertex count"), args[2:])
     if check in ("field", "nofield"):
         found = re.search(r"\b%s\b" % re.escape(args[2]), info(args[0], args[1]).split(os.path.basename(args[1]), 1)[1])
         return (found is not None) == (check == "field"), "%s %s" % (args[2], "found" if found else "not found")
@@ -105,7 +108,7 @@ def run(check, args):
 
 
 check, args = sys.argv[1], sys.argv[2:]
-name = args[2] if check == "message" else args[1] if check in ("runs", "fails") else os.path.basename(args[1] if check in ("count", "samecount", "points", "field", "nofield") else args[0])
+name = args[2] if check == "message" else args[1] if check in ("runs", "fails") else os.path.basename(args[1] if check in ("count", "samecount", "points", "vertices", "field", "nofield") else args[0])
 try:
     passed, message = run(check, args)
 except (ValueError, OSError, KeyError, IndexError, subprocess.TimeoutExpired) as e:

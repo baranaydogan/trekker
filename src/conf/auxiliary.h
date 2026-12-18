@@ -8,6 +8,9 @@ bool ensureNoTrk(std::string fname);
 bool ensureSURF(std::string fname);
 bool ensureIMG(std::string fname);
 
+// Returns true for surface meshes, and false for all other files. Both tractograms and surface meshes can be .vtk files, so the content of .vtk files is checked.
+bool isSurfaceFile(const std::string& fname);
+
 // Reads a surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm). Fields are only read from .vtk files.
 bool readSurface(NIBR::Surface& surf, const std::string& fname, bool readFields = false);
 

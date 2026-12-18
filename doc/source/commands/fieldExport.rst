@@ -1,7 +1,9 @@
 fieldExport
 ===========
 
-exports a field from a tractogram (.vtk only)
+exports fields from a tractogram (.trx or .vtk) or a surface mesh (.vtk) to a .csv file
+
+The input can be a tractogram or a surface mesh, which is detected automatically.
 
 |
 
@@ -9,17 +11,17 @@ exports a field from a tractogram (.vtk only)
 
 .. code-block:: bash
 
-    ./trekker fieldExport [OPTIONS] <input tractogram> <output file>
+    ./trekker fieldExport [OPTIONS] <input> <output file>
 
 |
 
 **Positionals**
 
-- `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram
+- `<input> TEXT:FILE REQUIRED`
+  Input tractogram (.trx, .vtk) or surface mesh (.vtk)
 
 - `<output file> TEXT REQUIRED`
-  Output file name (.csv)
+  Output file name (.csv). Each row has the values of a point, streamline, vertex or face, separated with spaces.
 
 |
 

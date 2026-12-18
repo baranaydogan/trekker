@@ -102,6 +102,36 @@ bool ensureIMG(std::string fname)
     return false;
 }
 
+bool isSurfaceFile(const std::string& fname)
+{
+    const std::string ext = getFileExtension(fname);
+
+    if ((ext == "gii") || (ext == "orig") || (ext == "pial") || (ext == "white") || (ext == "inflated") || (ext == "sphere") || (ext == "smoothwm"))
+        return true;
+
+    if (ext != "vtk")
+        return false;
+
+    // The file is only probed here, so errors are neither shown nor counted
+    const std::size_t errorCount = NIBR::ERROR_COUNT();
+    NIBR::disableTerminalOutput();
+
+    bool isSurface = false;
+    {
+        NIBR::TractogramReader tractogram(fname, false, false);
+        if (!tractogram.isReady() || (tractogram.numberOfStreamlines < 1)) {
+            // Tractograms without streamlines don't have any vertices
+            NIBR::Surface surf(fname);
+            isSurface = (surf.nv > 0);
+        }
+    }
+
+    NIBR::enableTerminalOutput();
+    NIBR::ERROR_COUNT() = errorCount;
+
+    return isSurface;
+}
+
 bool readSurface(NIBR::Surface& surf, const std::string& fname, bool readFields)
 {
     if (!surf.readHeader(fname) || !surf.readMesh() || (surf.nv < 1) || (surf.nf < 1)) {

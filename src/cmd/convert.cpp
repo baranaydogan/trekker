@@ -7,6 +7,9 @@ namespace CMDARGS_CONVERT {
     std::string  out_fname;
     std::string  reference = "";
     std::string  trx_dtype = "float16";
+    std::string  mode      = "format";
+
+    CLI::Option* dtype_option = NULL;
 
     bool ascii              = false;
 
@@ -17,11 +20,58 @@ namespace CMDARGS_CONVERT {
 
 using namespace CMDARGS_CONVERT; 
 
- 
+static void convertSurface()
+{
+
+    if (!ensureSURF(out_fname)) return;
+    if (!parseForceOutput(out_fname,force,{reference})) return;
+
+    if (ascii || (*dtype_option)) {
+        disp(MSG_ERROR,"The --ascii and --dtype options are only available for tractograms.");
+        return;
+    }
+
+    if ((mode!="format") && (mode!="FSLtoRASmm") && (mode!="Freesurfer2RASmm")) {
+        disp(MSG_ERROR,"Unknown conversion mode: %s. Mode can be \"FSLtoRASmm\", \"Freesurfer2RASmm\" or \"format\".", mode.c_str());
+        return;
+    }
+
+    if ((mode!="format") && reference.empty()) {
+        disp(MSG_ERROR,"Conversion to RASmm requires a reference image. Please use the --reference option to specify one.");
+        return;
+    }
+
+    // The transform from Freesurfer's surface coordinates is only available in .mgz and .mgh images
+    const std::string ref_ext = getFileExtension(reference);
+    if ((mode=="Freesurfer2RASmm") && (ref_ext != "mgz") && (ref_ext != "mgh")) {
+        disp(MSG_ERROR,"The \"Freesurfer2RASmm\" mode requires a .mgz or .mgh reference image, such as orig.mgz under the Freesurfer /mri directory.");
+        return;
+    }
+
+    NIBR::Surface surf;
+    if (!readSurface(surf,inp_fname)) return;
+
+    if (mode == "FSLtoRASmm")       surf.convertFSLsurface2RASmm(reference);
+    if (mode == "Freesurfer2RASmm") surf.convertFreesurferSurface2RASmm(reference);
+
+    if (surf.write(out_fname)) disp(MSG_INFO, "Surface mesh written to: %s", out_fname.c_str());
+}
+
 void run_convert()
 { 
 
     parseCommon(numberOfThreads,verbose);
+
+    if (isSurfaceFile(inp_fname)) {
+        convertSurface();
+        return;
+    }
+
+    if (mode != "format") {
+        disp(MSG_ERROR,"The --mode option is only available for surface meshes.");
+        return;
+    }
+
     if (!parseForceOutput(out_fname,force,{inp_fname, reference})) return;
 
     std::string inp_ext = getFileExtension(inp_fname);
@@ -136,25 +186,27 @@ void convert(CLI::App* app)
 
     app->formatter(std::make_shared<CustomHelpFormatter>());
 
-    const std::string info = "\033[1mWARNING\033[0m: The .trk format has ambiguous definitions, leading to different interpretations by various software tools. For example, DSI Studio and TrackVis interpret this format differently. We follow the nibabel convention. Please ensure that conversions involving the .trk format are done accurately and are compatible with the software you have previously used.";
+    const std::string info = "The input can be a tractogram or a surface mesh, which is detected automatically. Only the mesh is converted for surfaces. Fields of the input surface are not written to the output.\n\n\033[1mWARNING\033[0m: The .trk format has ambiguous definitions, leading to different interpretations by various software tools. For example, DSI Studio and TrackVis interpret this format differently. We follow the nibabel convention. Please ensure that conversions involving the .trk format are done accurately and are compatible with the software you have previously used.";
 
     setInfo(app,info);
 
-    app->description("converts tractogram file formats");
+    app->description("converts tractogram and surface mesh file formats");
 
-    app->add_option("<input_tractogram>",    inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk)")
+    app->add_option("<input>",               inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)")
         ->required()
         ->check(CLI::ExistingFile);
      
-    app->add_option("<output_tractogram>",   out_fname,          "Output tractogram (.trx, .vtk, .tck, .trk)")
+    app->add_option("<output>",              out_fname,          "Output tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii)")
         ->required( );
 
-    app->add_option("--reference,-r",        reference,          "Reference image. Required for .vtk/.tck → .trk. Optional for .trx output (sets VOXEL_TO_RASMM and DIMENSIONS).")
+    app->add_option("--reference,-r",        reference,          "Reference image. Required for .vtk/.tck → .trk. Optional for .trx output (sets VOXEL_TO_RASMM and DIMENSIONS). For surface meshes, it is required for the \"FSLtoRASmm\" and \"Freesurfer2RASmm\" modes. For \"Freesurfer2RASmm\", use the orig.mgz image under the Freesurfer /mri directory.")
         ->check(CLI::ExistingFile);
-    
-    app->add_flag("--ascii,-a",              ascii,              "Write ASCII output. Only available when the output is .vtk.");
 
-    app->add_option("--dtype,-d",            trx_dtype,          "Coordinate dtype for .trx output (float16, float32). Default=float16")
+    app->add_option("--mode,-m",             mode,               "Conversion mode for surface meshes. Can be \"FSLtoRASmm\", \"Freesurfer2RASmm\" or \"format\". Default is \"format\", which only converts the file format.");
+    
+    app->add_flag("--ascii,-a",              ascii,              "Write ASCII output. Only available for tractograms, when the output is .vtk.");
+
+    dtype_option = app->add_option("--dtype,-d",            trx_dtype,          "Coordinate dtype for .trx output (float16, float32). Default=float16")
         ->default_val("float16");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");

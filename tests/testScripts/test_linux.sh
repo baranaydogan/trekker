@@ -375,8 +375,8 @@ echo "=========="
 echo "===Test 23: Surface convert (vtk -> gii -> vtk)"
 echo "=========="
 echo
-${trekker} surface convert -f "$L_LGN_SURF" "$results_dir/surf_LGN.gii" -v quiet
-${trekker} surface convert -f "$results_dir/surf_LGN.gii" "$results_dir/surf_LGN.vtk" -v quiet
+${trekker} convert -f "$L_LGN_SURF" "$results_dir/surf_LGN.gii" -v quiet
+${trekker} convert -f "$results_dir/surf_LGN.gii" "$results_dir/surf_LGN.vtk" -v quiet
 
 display_file_info "$results_dir/surf_LGN.gii"
 display_file_info "$results_dir/surf_LGN.vtk"
@@ -388,8 +388,8 @@ echo "=========="
 echo "===Test 24: Surface merge, diff, and splitConnectedComponents (one file for each component of the merged mesh)"
 echo "=========="
 echo
-${trekker} surface merge -f "$L_LGN_SURF" "$L_V1_SURF" "$results_dir/surf_merged.vtk" -v quiet
-${trekker} surface diff -f "$results_dir/surf_merged.vtk" "$L_LGN_SURF" "$results_dir/surf_diff.vtk" -v quiet
+${trekker} merge -f "$results_dir/surf_merged.vtk" --include "$L_LGN_SURF" "$L_V1_SURF" -v quiet
+${trekker} diff -f "$results_dir/surf_merged.vtk" "$L_LGN_SURF" --out_diff "$results_dir/surf_diff.vtk" -v quiet
 ${trekker} surface splitConnectedComponents -f "$results_dir/surf_merged.vtk" "$results_dir/surf_component" -v quiet
 
 display_file_info "$results_dir/surf_merged.vtk"
@@ -449,15 +449,15 @@ echo "=========="
 echo
 cp "$L_LGN_SURF" "$results_dir/surf_fields.vtk"
 ${trekker} surface curvature "$results_dir/surf_fields.vtk" cur -v quiet
-${trekker} surface fieldExport -f "$results_dir/surf_fields.vtk" "$results_dir/surf_cur_H.txt" --fields cur_H --skipFieldNames -v quiet
-${trekker} surface fieldImport "$results_dir/surf_fields.vtk" "$results_dir/surf_cur_H.txt" VERTEX float 1 imported --isASCII -v quiet
-${trekker} surface fieldRemove "$results_dir/surf_fields.vtk" cur_K -v quiet
+${trekker} fieldExport -f "$results_dir/surf_fields.vtk" "$results_dir/surf_cur_H.txt" --fields cur_H --skipFieldNames -v quiet
+${trekker} fieldImport "$results_dir/surf_fields.vtk" "$results_dir/surf_cur_H.txt" VERTEX float 1 imported --isASCII -v quiet
+${trekker} fieldRemove "$results_dir/surf_fields.vtk" cur_K -v quiet
 ${trekker} surface selectVertices -f "$results_dir/surf_fields.vtk" "$results_dir/surf_select.vtk" --field imported --range 0.18 1000 -v quiet
 ${trekker} surface removeVertices -f "$results_dir/surf_fields.vtk" "$results_dir/surf_remove.vtk" --field imported --range 0.18 1000 -v quiet
 
 echo
 echo "--- The following should give an error because the cur_K field was removed ---"
-${trekker} surface fieldExport -f "$results_dir/surf_fields.vtk" "$results_dir/surf_cur_K.txt" --fields cur_K
+${trekker} fieldExport -f "$results_dir/surf_fields.vtk" "$results_dir/surf_cur_K.txt" --fields cur_K
 display_file_info "$results_dir/surf_select.vtk"
 display_file_info "$results_dir/surf_remove.vtk"
 
@@ -722,8 +722,8 @@ ${trekker} track2surf "$test_data_dir/WBT.vtk" "$out_dir/surf_map.vtk" "$out_dir
 ${trekker} track2surf "$test_data_dir/WBT.vtk" "$out_dir/surf_map2.vtk" "$out_dir/surf_map3.vtk" angle --feature contactAngle -v error
 ${trekker} track2surf "$test_data_dir/WBT.vtk" "$out_dir/surf_map3.vtk" "$out_dir/surf_map4.vtk" dir --feature contactDirection -v error
 echo "--- The last surface should have the fields for all the features. contactDirection has three values. ---"
-${trekker} surface fieldExport "$out_dir/surf_map4.vtk" "$out_dir/surf_map_face.csv" --fields face_dens,face_count,face_angle,face_dir -v error
-${trekker} surface fieldExport "$out_dir/surf_map4.vtk" "$out_dir/surf_map_vertex.csv" --fields vertex_dens,vertex_count,vertex_angle,vertex_dir -v error
+${trekker} fieldExport "$out_dir/surf_map4.vtk" "$out_dir/surf_map_face.csv" --fields face_dens,face_count,face_angle,face_dir -v error
+${trekker} fieldExport "$out_dir/surf_map4.vtk" "$out_dir/surf_map_vertex.csv" --fields vertex_dens,vertex_count,vertex_angle,vertex_dir -v error
 python3 check_output.py lines "$out_dir/surf_map_face.csv" 8269
 python3 check_output.py lines "$out_dir/surf_map_vertex.csv" 4135
 
@@ -784,7 +784,7 @@ python3 check_output.py count "$trekker" "$out_dir/r_res.vtk" 3265 3275
 python3 check_output.py count "$trekker" "$out_dir/r_flip.vtk" 2323 2333
 echo "--- Regions defined with a field of the surface, with a label file, and with a disc on the surface ---"
 cp "$test_data_dir/L_LGN.vtk" "$out_dir/LGN_label.vtk"
-${trekker} surface fieldImport "$out_dir/LGN_label.vtk" "$out_dir/inputs/vert_ones.int" VERTEX int 1 label -v error
+${trekker} fieldImport "$out_dir/LGN_label.vtk" "$out_dir/inputs/vert_ones.int" VERTEX int 1 label -v error
 ${trekker} filter "$test_data_dir/WBT.vtk" -o "$out_dir/r_field.vtk" -p require_entry "$out_dir/LGN_label.vtk" label,1 -v error
 ${trekker} filter "$test_data_dir/WBT.vtk" -o "$out_dir/r_file.vtk" -p require_entry "$test_data_dir/L_LGN.vtk" "$out_dir/inputs/vert_ones.int,VERT,int,1" -v error
 ${trekker} filter "$test_data_dir/WBT.vtk" -o "$out_dir/r_file_float.vtk" -p require_entry "$test_data_dir/L_LGN.vtk" "$out_dir/inputs/vert_ones.float,VERT,float,1" -v error
@@ -1128,6 +1128,91 @@ python3 check_output.py message "Invalid surface argument" "$trekker" track "$te
 python3 check_output.py message "Unexpected argument after the sphere definition" "$trekker" filter "$test_data_dir/WBT.vtk" -o "$out_dir/ds_bad.vtk" --seed "$test_data_dir/L_LGN.vtk" --discard_seed -27,-23,0,4 -27,-23,0,2
 python3 check_output.py message "Unexpected argument after the sphere definition" "$trekker" track "$test_data_dir/FOD.nii.gz" -o "$out_dir/ds_bad.vtk" --seed "$test_data_dir/L_LGN.vtk" --seed_count 20 --discard_seed -27,-23,0,4 -27,-23,0,2
 python3 check_output.py missing "$out_dir/ds_bad.vtk"
+
+
+echo
+echo
+echo "=========="
+echo "===Test 59: convert, fieldExport, fieldImport and fieldRemove with surface meshes"
+echo "=========="
+echo
+echo "--- Surface meshes ---"
+python3 check_output.py runs "$trekker" convert "$test_data_dir/L_LGN.vtk" "$out_dir/m.gii"
+python3 check_output.py runs "$trekker" convert "$out_dir/m.gii" "$out_dir/m.vtk"
+python3 check_output.py runs "$trekker" surface flipNorm "$out_dir/m.vtk" "$out_dir/m_flip.gii"
+python3 check_output.py runs "$trekker" fieldImport "$out_dir/m.vtk" "$out_dir/inputs/vert_ones.int" VERTEX int 1 ones
+python3 check_output.py runs "$trekker" fieldExport "$out_dir/m.vtk" "$out_dir/m_ones.csv" --fields ones --skipFieldNames
+python3 check_output.py lines "$out_dir/m_ones.csv" 402
+python3 check_output.py fails "$trekker" fieldImport "$out_dir/m.vtk" "$out_dir/inputs/vert_ones.int" VERTEX int 1 ones
+python3 check_output.py runs "$trekker" fieldImport "$out_dir/m.vtk" "$out_dir/inputs/vert_ones.int" VERTEX int 1 ones -f
+python3 check_output.py runs "$trekker" fieldRemove "$out_dir/m.vtk" ones
+python3 check_output.py message "was not found" "$trekker" fieldRemove "$out_dir/m.vtk" ones
+python3 check_output.py message "was not found" "$trekker" fieldExport "$out_dir/m.vtk" "$out_dir/m_missing.csv" --fields ones
+python3 check_output.py missing "$out_dir/m_missing.csv"
+echo "--- Options and formats that are not for surface meshes ---"
+python3 check_output.py message "only vtk/gii are supported" "$trekker" convert "$test_data_dir/L_LGN.vtk" "$out_dir/m_bad.tck"
+python3 check_output.py message "only available for tractograms" "$trekker" convert "$test_data_dir/L_LGN.vtk" "$out_dir/m_bad.vtk" --ascii
+python3 check_output.py message "requires a reference image" "$trekker" convert "$test_data_dir/L_LGN.vtk" "$out_dir/m_bad.vtk" --mode FSLtoRASmm
+python3 check_output.py message "requires a .mgz or .mgh reference image" "$trekker" convert "$test_data_dir/L_LGN.vtk" "$out_dir/m_bad.vtk" --mode Freesurfer2RASmm --reference "$test_data_dir/FOD.nii.gz"
+python3 check_output.py message "only vtk/trx are supported" "$trekker" fieldRemove "$out_dir/m.gii" ones
+python3 check_output.py message "VERTEX" "$trekker" fieldImport "$out_dir/m.vtk" "$out_dir/inputs/vert_ones.int" POINT int 1 bad
+echo "--- Options that are not for tractograms ---"
+cp "$test_data_dir/random_1K.vtk" "$out_dir/m_track.vtk"
+python3 check_output.py message "only available for surface meshes" "$trekker" convert "$test_data_dir/random_1K.vtk" "$out_dir/m_bad.vtk" --mode FSLtoRASmm --reference "$test_data_dir/FOD.nii.gz"
+python3 check_output.py message "only available for surface meshes" "$trekker" fieldImport "$out_dir/m_track.vtk" "$out_dir/inputs/ids.int" STREAMLINE int 1 id --LUT "$out_dir/inputs/ids.txt"
+python3 check_output.py message "STREAMLINE" "$trekker" fieldImport "$out_dir/m_track.vtk" "$out_dir/inputs/ids.int" VERTEX int 1 id
+python3 check_output.py same "$test_data_dir/random_1K.vtk" "$out_dir/m_track.vtk"
+python3 check_output.py missing "$out_dir/m_bad.vtk"
+echo "--- A .vtk file without streamlines is a tractogram ---"
+${trekker} filter "$test_data_dir/random_1K.vtk" -o "$out_dir/m_empty.vtk" --minlength 100000 -v error
+python3 check_output.py runs "$trekker" convert "$out_dir/m_empty.vtk" "$out_dir/m_empty.tck"
+python3 check_output.py count "$trekker" "$out_dir/m_empty.tck" 0
+echo "--- These commands are not under surface anymore ---"
+python3 check_output.py fails "$trekker" surface convert "$test_data_dir/L_LGN.vtk" "$out_dir/m_bad.vtk"
+python3 check_output.py fails "$trekker" surface fieldRemove "$out_dir/m.vtk" ones
+
+
+echo
+echo
+echo "=========="
+echo "===Test 60: merge and diff with surface meshes"
+echo "=========="
+echo
+mkdir -p "$out_dir/merge_surf"
+${trekker} convert "$test_data_dir/L_LGN.vtk" "$out_dir/merge_surf/a_LGN.gii" -v error
+${trekker} convert "$test_data_dir/L_V1.vtk" "$out_dir/merge_surf/a_V1.vtk" -v error
+cp "$test_data_dir/random_1K.vtk" "$out_dir/merge_surf/tracks.vtk"
+${trekker} surface splitWithPlane "$test_data_dir/L_LGN.vtk" "$out_dir/ms_front.vtk" "$out_dir/ms_behind.vtk" --point -23 -22 -5 --normal 0 0 1 -v error
+echo "--- Vertex counts are 402 and 4134 ---"
+${trekker} merge "$out_dir/ms_two.vtk" --include "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_V1.vtk" -v error
+${trekker} merge "$out_dir/ms_wildcard.vtk" --include "$out_dir/merge_surf/a_*" -v error
+${trekker} merge "$out_dir/ms_exclude.vtk" --include "$out_dir/merge_surf/*" --exclude "$out_dir/merge_surf/tracks.vtk" "$out_dir/merge_surf/a_V1.vtk" -v error
+${trekker} diff "$out_dir/ms_two.vtk" "$test_data_dir/L_V1.vtk" --out_diff "$out_dir/ms_diff.vtk" -v error
+${trekker} merge "$out_dir/ms_glue.vtk" --include "$out_dir/ms_front.vtk" "$out_dir/ms_behind.vtk" --glue -v error
+python3 check_output.py vertices "$trekker" "$out_dir/ms_two.vtk" 4536
+python3 check_output.py vertices "$trekker" "$out_dir/ms_wildcard.vtk" 4536
+python3 check_output.py vertices "$trekker" "$out_dir/ms_exclude.vtk" 402
+python3 check_output.py vertices "$trekker" "$out_dir/ms_diff.vtk" 402
+python3 check_output.py vertices "$trekker" "$out_dir/ms_glue.vtk" 538
+echo "--- Only two surface meshes can be glued ---"
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/ms_front.vtk" --glue
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/ms_front.vtk" "$out_dir/ms_behind.vtk" "$test_data_dir/L_LGN.vtk" --glue
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/ms_*.vtk" --glue
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/ms_front.vtk" "$out_dir/ms_behind.vtk" --exclude "$test_data_dir/L_LGN.vtk" --glue
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/ms_front.vtk" "$out_dir/ms_front.vtk" --glue
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/ms_front.vtk" "$test_data_dir/random_1K.vtk" --glue
+python3 check_output.py message "requires exactly two" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$test_data_dir/random_1K.vtk" "$out_dir/merge_surf/tracks.vtk" --glue
+python3 check_output.py message "must be open" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_V1.vtk" --glue
+echo "--- Other errors ---"
+python3 check_output.py message "merged together" "$trekker" merge "$out_dir/ms_bad.vtk" --include "$out_dir/merge_surf/*"
+python3 check_output.py message "is also an input" "$trekker" merge "$out_dir/ms_two.vtk" --include "$out_dir/ms_two.vtk" "$test_data_dir/L_V1.vtk" -f
+python3 check_output.py message "only vtk/gii are supported" "$trekker" merge "$out_dir/ms_bad.tck" --include "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_V1.vtk"
+python3 check_output.py message "both surface meshes" "$trekker" diff "$test_data_dir/L_LGN.vtk" "$test_data_dir/random_1K.vtk" --out_diff "$out_dir/ms_bad.vtk"
+python3 check_output.py message "only available for tractograms" "$trekker" diff "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_V1.vtk" --out_same "$out_dir/ms_bad.vtk"
+python3 check_output.py message "Nothing is left" "$trekker" diff "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_LGN.vtk" --out_diff "$out_dir/ms_bad.vtk"
+python3 check_output.py missing "$out_dir/ms_bad.vtk"
+python3 check_output.py fails "$trekker" surface merge "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_V1.vtk" "$out_dir/ms_bad.vtk"
+python3 check_output.py fails "$trekker" surface diff "$test_data_dir/L_LGN.vtk" "$test_data_dir/L_V1.vtk" "$out_dir/ms_bad.vtk"
 
 
 echo

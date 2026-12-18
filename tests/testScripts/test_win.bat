@@ -273,8 +273,8 @@ echo "=========="
 echo "===Test 23: Surface convert (vtk -> gii -> vtk)"
 echo "=========="
 echo.
-call "%batchDir%trekker_win.exe" surface convert -f "%l_lgn_surf%" "%results_dir%\surf_LGN.gii" -v quiet
-call "%batchDir%trekker_win.exe" surface convert -f "%results_dir%\surf_LGN.gii" "%results_dir%\surf_LGN.vtk" -v quiet
+call "%batchDir%trekker_win.exe" convert -f "%l_lgn_surf%" "%results_dir%\surf_LGN.gii" -v quiet
+call "%batchDir%trekker_win.exe" convert -f "%results_dir%\surf_LGN.gii" "%results_dir%\surf_LGN.vtk" -v quiet
 call test_win_disp_file_info.bat "%results_dir%\surf_LGN.gii"
 call test_win_disp_file_info.bat "%results_dir%\surf_LGN.vtk"
 echo.
@@ -283,8 +283,8 @@ echo "=========="
 echo "===Test 24: Surface merge, diff, and splitConnectedComponents (one file for each component of the merged mesh)"
 echo "=========="
 echo.
-call "%batchDir%trekker_win.exe" surface merge -f "%l_lgn_surf%" "%l_v1_surf%" "%results_dir%\surf_merged.vtk" -v quiet
-call "%batchDir%trekker_win.exe" surface diff -f "%results_dir%\surf_merged.vtk" "%l_lgn_surf%" "%results_dir%\surf_diff.vtk" -v quiet
+call "%batchDir%trekker_win.exe" merge -f "%results_dir%\surf_merged.vtk" --include "%l_lgn_surf%" "%l_v1_surf%" -v quiet
+call "%batchDir%trekker_win.exe" diff -f "%results_dir%\surf_merged.vtk" "%l_lgn_surf%" --out_diff "%results_dir%\surf_diff.vtk" -v quiet
 call "%batchDir%trekker_win.exe" surface splitConnectedComponents -f "%results_dir%\surf_merged.vtk" "%results_dir%\surf_component" -v quiet
 call test_win_disp_file_info.bat "%results_dir%\surf_merged.vtk"
 call test_win_disp_file_info.bat "%results_dir%\surf_diff.vtk"
@@ -332,14 +332,14 @@ echo "=========="
 echo.
 copy /Y "%l_lgn_surf%" "%results_dir%\surf_fields.vtk" >nul
 call "%batchDir%trekker_win.exe" surface curvature "%results_dir%\surf_fields.vtk" cur -v quiet
-call "%batchDir%trekker_win.exe" surface fieldExport -f "%results_dir%\surf_fields.vtk" "%results_dir%\surf_cur_H.txt" --fields cur_H --skipFieldNames -v quiet
-call "%batchDir%trekker_win.exe" surface fieldImport "%results_dir%\surf_fields.vtk" "%results_dir%\surf_cur_H.txt" VERTEX float 1 imported --isASCII -v quiet
-call "%batchDir%trekker_win.exe" surface fieldRemove "%results_dir%\surf_fields.vtk" cur_K -v quiet
+call "%batchDir%trekker_win.exe" fieldExport -f "%results_dir%\surf_fields.vtk" "%results_dir%\surf_cur_H.txt" --fields cur_H --skipFieldNames -v quiet
+call "%batchDir%trekker_win.exe" fieldImport "%results_dir%\surf_fields.vtk" "%results_dir%\surf_cur_H.txt" VERTEX float 1 imported --isASCII -v quiet
+call "%batchDir%trekker_win.exe" fieldRemove "%results_dir%\surf_fields.vtk" cur_K -v quiet
 call "%batchDir%trekker_win.exe" surface selectVertices -f "%results_dir%\surf_fields.vtk" "%results_dir%\surf_select.vtk" --field imported --range 0.18 1000 -v quiet
 call "%batchDir%trekker_win.exe" surface removeVertices -f "%results_dir%\surf_fields.vtk" "%results_dir%\surf_remove.vtk" --field imported --range 0.18 1000 -v quiet
 echo.
 echo --- The following should give an error because the cur_K field was removed ---
-call "%batchDir%trekker_win.exe" surface fieldExport -f "%results_dir%\surf_fields.vtk" "%results_dir%\surf_cur_K.txt" --fields cur_K
+call "%batchDir%trekker_win.exe" fieldExport -f "%results_dir%\surf_fields.vtk" "%results_dir%\surf_cur_K.txt" --fields cur_K
 call test_win_disp_file_info.bat "%results_dir%\surf_select.vtk"
 call test_win_disp_file_info.bat "%results_dir%\surf_remove.vtk"
 echo.
@@ -573,8 +573,8 @@ call "%batchDir%trekker_win.exe" track2surf "%test_data_dir%\WBT.vtk" "%out_dir%
 call "%batchDir%trekker_win.exe" track2surf "%test_data_dir%\WBT.vtk" "%out_dir%\surf_map2.vtk" "%out_dir%\surf_map3.vtk" angle --feature contactAngle -v error
 call "%batchDir%trekker_win.exe" track2surf "%test_data_dir%\WBT.vtk" "%out_dir%\surf_map3.vtk" "%out_dir%\surf_map4.vtk" dir --feature contactDirection -v error
 echo --- The last surface should have the fields for all the features. contactDirection has three values. ---
-call "%batchDir%trekker_win.exe" surface fieldExport "%out_dir%\surf_map4.vtk" "%out_dir%\surf_map_face.csv" --fields face_dens,face_count,face_angle,face_dir -v error
-call "%batchDir%trekker_win.exe" surface fieldExport "%out_dir%\surf_map4.vtk" "%out_dir%\surf_map_vertex.csv" --fields vertex_dens,vertex_count,vertex_angle,vertex_dir -v error
+call "%batchDir%trekker_win.exe" fieldExport "%out_dir%\surf_map4.vtk" "%out_dir%\surf_map_face.csv" --fields face_dens,face_count,face_angle,face_dir -v error
+call "%batchDir%trekker_win.exe" fieldExport "%out_dir%\surf_map4.vtk" "%out_dir%\surf_map_vertex.csv" --fields vertex_dens,vertex_count,vertex_angle,vertex_dir -v error
 python "%batchDir%check_output.py" lines "%out_dir%\surf_map_face.csv" 8269
 python "%batchDir%check_output.py" lines "%out_dir%\surf_map_vertex.csv" 4135
 echo.
@@ -629,7 +629,7 @@ python "%batchDir%check_output.py" count "%batchDir%trekker_win.exe" "%out_dir%\
 python "%batchDir%check_output.py" count "%batchDir%trekker_win.exe" "%out_dir%\r_flip.vtk" 2323 2333
 echo --- Regions defined with a field of the surface, with a label file, and with a disc on the surface ---
 copy /Y "%test_data_dir%\L_LGN.vtk" "%out_dir%\LGN_label.vtk" >nul
-call "%batchDir%trekker_win.exe" surface fieldImport "%out_dir%\LGN_label.vtk" "%out_dir%\inputs\vert_ones.int" VERTEX int 1 label -v error
+call "%batchDir%trekker_win.exe" fieldImport "%out_dir%\LGN_label.vtk" "%out_dir%\inputs\vert_ones.int" VERTEX int 1 label -v error
 call "%batchDir%trekker_win.exe" filter "%test_data_dir%\WBT.vtk" -o "%out_dir%\r_field.vtk" -p require_entry "%out_dir%\LGN_label.vtk" label,1 -v error
 call "%batchDir%trekker_win.exe" filter "%test_data_dir%\WBT.vtk" -o "%out_dir%\r_file.vtk" -p require_entry "%test_data_dir%\L_LGN.vtk" "%out_dir%\inputs\vert_ones.int,VERT,int,1" -v error
 call "%batchDir%trekker_win.exe" filter "%test_data_dir%\WBT.vtk" -o "%out_dir%\r_file_float.vtk" -p require_entry "%test_data_dir%\L_LGN.vtk" "%out_dir%\inputs\vert_ones.float,VERT,float,1" -v error
@@ -949,6 +949,87 @@ python "%batchDir%check_output.py" message "Invalid surface argument" "%batchDir
 python "%batchDir%check_output.py" message "Unexpected argument after the sphere definition" "%batchDir%trekker_win.exe" filter "%test_data_dir%\WBT.vtk" -o "%out_dir%\ds_bad.vtk" --seed "%test_data_dir%\L_LGN.vtk" --discard_seed -27,-23,0,4 -27,-23,0,2
 python "%batchDir%check_output.py" message "Unexpected argument after the sphere definition" "%batchDir%trekker_win.exe" track "%test_data_dir%\FOD.nii.gz" -o "%out_dir%\ds_bad.vtk" --seed "%test_data_dir%\L_LGN.vtk" --seed_count 20 --discard_seed -27,-23,0,4 -27,-23,0,2
 python "%batchDir%check_output.py" missing "%out_dir%\ds_bad.vtk"
+echo.
+
+echo "=========="
+echo "===Test 59: convert, fieldExport, fieldImport and fieldRemove with surface meshes"
+echo "=========="
+echo.
+echo --- Surface meshes ---
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\m.gii"
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" convert "%out_dir%\m.gii" "%out_dir%\m.vtk"
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" surface flipNorm "%out_dir%\m.vtk" "%out_dir%\m_flip.gii"
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" fieldImport "%out_dir%\m.vtk" "%out_dir%\inputs\vert_ones.int" VERTEX int 1 ones
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" fieldExport "%out_dir%\m.vtk" "%out_dir%\m_ones.csv" --fields ones --skipFieldNames
+python "%batchDir%check_output.py" lines "%out_dir%\m_ones.csv" 402
+python "%batchDir%check_output.py" fails "%batchDir%trekker_win.exe" fieldImport "%out_dir%\m.vtk" "%out_dir%\inputs\vert_ones.int" VERTEX int 1 ones
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" fieldImport "%out_dir%\m.vtk" "%out_dir%\inputs\vert_ones.int" VERTEX int 1 ones -f
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" fieldRemove "%out_dir%\m.vtk" ones
+python "%batchDir%check_output.py" message "was not found" "%batchDir%trekker_win.exe" fieldRemove "%out_dir%\m.vtk" ones
+python "%batchDir%check_output.py" message "was not found" "%batchDir%trekker_win.exe" fieldExport "%out_dir%\m.vtk" "%out_dir%\m_missing.csv" --fields ones
+python "%batchDir%check_output.py" missing "%out_dir%\m_missing.csv"
+echo --- Options and formats that are not for surface meshes ---
+python "%batchDir%check_output.py" message "only vtk/gii are supported" "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\m_bad.tck"
+python "%batchDir%check_output.py" message "only available for tractograms" "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\m_bad.vtk" --ascii
+python "%batchDir%check_output.py" message "requires a reference image" "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\m_bad.vtk" --mode FSLtoRASmm
+python "%batchDir%check_output.py" message "requires a .mgz or .mgh reference image" "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\m_bad.vtk" --mode Freesurfer2RASmm --reference "%test_data_dir%\FOD.nii.gz"
+python "%batchDir%check_output.py" message "only vtk/trx are supported" "%batchDir%trekker_win.exe" fieldRemove "%out_dir%\m.gii" ones
+python "%batchDir%check_output.py" message "VERTEX" "%batchDir%trekker_win.exe" fieldImport "%out_dir%\m.vtk" "%out_dir%\inputs\vert_ones.int" POINT int 1 bad
+echo --- Options that are not for tractograms ---
+copy /Y "%test_data_dir%\random_1K.vtk" "%out_dir%\m_track.vtk" >nul
+python "%batchDir%check_output.py" message "only available for surface meshes" "%batchDir%trekker_win.exe" convert "%test_data_dir%\random_1K.vtk" "%out_dir%\m_bad.vtk" --mode FSLtoRASmm --reference "%test_data_dir%\FOD.nii.gz"
+python "%batchDir%check_output.py" message "only available for surface meshes" "%batchDir%trekker_win.exe" fieldImport "%out_dir%\m_track.vtk" "%out_dir%\inputs\ids.int" STREAMLINE int 1 id --LUT "%out_dir%\inputs\ids.txt"
+python "%batchDir%check_output.py" message "STREAMLINE" "%batchDir%trekker_win.exe" fieldImport "%out_dir%\m_track.vtk" "%out_dir%\inputs\ids.int" VERTEX int 1 id
+python "%batchDir%check_output.py" same "%test_data_dir%\random_1K.vtk" "%out_dir%\m_track.vtk"
+python "%batchDir%check_output.py" missing "%out_dir%\m_bad.vtk"
+echo --- A .vtk file without streamlines is a tractogram ---
+call "%batchDir%trekker_win.exe" filter "%test_data_dir%\random_1K.vtk" -o "%out_dir%\m_empty.vtk" --minlength 100000 -v error
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" convert "%out_dir%\m_empty.vtk" "%out_dir%\m_empty.tck"
+python "%batchDir%check_output.py" count "%batchDir%trekker_win.exe" "%out_dir%\m_empty.tck" 0
+echo --- These commands are not under surface anymore ---
+python "%batchDir%check_output.py" fails "%batchDir%trekker_win.exe" surface convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\m_bad.vtk"
+python "%batchDir%check_output.py" fails "%batchDir%trekker_win.exe" surface fieldRemove "%out_dir%\m.vtk" ones
+echo.
+
+echo "=========="
+echo "===Test 60: merge and diff with surface meshes"
+echo "=========="
+echo.
+mkdir "%out_dir%\merge_surf"
+call "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_LGN.vtk" "%out_dir%\merge_surf\a_LGN.gii" -v error
+call "%batchDir%trekker_win.exe" convert "%test_data_dir%\L_V1.vtk" "%out_dir%\merge_surf\a_V1.vtk" -v error
+copy /Y "%test_data_dir%\random_1K.vtk" "%out_dir%\merge_surf\tracks.vtk" >nul
+call "%batchDir%trekker_win.exe" surface splitWithPlane "%test_data_dir%\L_LGN.vtk" "%out_dir%\ms_front.vtk" "%out_dir%\ms_behind.vtk" --point -23 -22 -5 --normal 0 0 1 -v error
+echo --- Vertex counts are 402 and 4134 ---
+call "%batchDir%trekker_win.exe" merge "%out_dir%\ms_two.vtk" --include "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_V1.vtk" -v error
+call "%batchDir%trekker_win.exe" merge "%out_dir%\ms_wildcard.vtk" --include "%out_dir%\merge_surf\a_*" -v error
+call "%batchDir%trekker_win.exe" merge "%out_dir%\ms_exclude.vtk" --include "%out_dir%\merge_surf\*" --exclude "%out_dir%\merge_surf\tracks.vtk" "%out_dir%\merge_surf\a_V1.vtk" -v error
+call "%batchDir%trekker_win.exe" diff "%out_dir%\ms_two.vtk" "%test_data_dir%\L_V1.vtk" --out_diff "%out_dir%\ms_diff.vtk" -v error
+call "%batchDir%trekker_win.exe" merge "%out_dir%\ms_glue.vtk" --include "%out_dir%\ms_front.vtk" "%out_dir%\ms_behind.vtk" --glue -v error
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ms_two.vtk" 4536
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ms_wildcard.vtk" 4536
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ms_exclude.vtk" 402
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ms_diff.vtk" 402
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ms_glue.vtk" 538
+echo --- Only two surface meshes can be glued ---
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\ms_front.vtk" --glue
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\ms_front.vtk" "%out_dir%\ms_behind.vtk" "%test_data_dir%\L_LGN.vtk" --glue
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\ms_*.vtk" --glue
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\ms_front.vtk" "%out_dir%\ms_behind.vtk" --exclude "%test_data_dir%\L_LGN.vtk" --glue
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\ms_front.vtk" "%out_dir%\ms_front.vtk" --glue
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\ms_front.vtk" "%test_data_dir%\random_1K.vtk" --glue
+python "%batchDir%check_output.py" message "requires exactly two" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%test_data_dir%\random_1K.vtk" "%out_dir%\merge_surf\tracks.vtk" --glue
+python "%batchDir%check_output.py" message "must be open" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_V1.vtk" --glue
+echo --- Other errors ---
+python "%batchDir%check_output.py" message "merged together" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.vtk" --include "%out_dir%\merge_surf\*"
+python "%batchDir%check_output.py" message "is also an input" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_two.vtk" --include "%out_dir%\ms_two.vtk" "%test_data_dir%\L_V1.vtk" -f
+python "%batchDir%check_output.py" message "only vtk/gii are supported" "%batchDir%trekker_win.exe" merge "%out_dir%\ms_bad.tck" --include "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_V1.vtk"
+python "%batchDir%check_output.py" message "both surface meshes" "%batchDir%trekker_win.exe" diff "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\random_1K.vtk" --out_diff "%out_dir%\ms_bad.vtk"
+python "%batchDir%check_output.py" message "only available for tractograms" "%batchDir%trekker_win.exe" diff "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_V1.vtk" --out_same "%out_dir%\ms_bad.vtk"
+python "%batchDir%check_output.py" message "Nothing is left" "%batchDir%trekker_win.exe" diff "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_LGN.vtk" --out_diff "%out_dir%\ms_bad.vtk"
+python "%batchDir%check_output.py" missing "%out_dir%\ms_bad.vtk"
+python "%batchDir%check_output.py" fails "%batchDir%trekker_win.exe" surface merge "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_V1.vtk" "%out_dir%\ms_bad.vtk"
+python "%batchDir%check_output.py" fails "%batchDir%trekker_win.exe" surface diff "%test_data_dir%\L_LGN.vtk" "%test_data_dir%\L_V1.vtk" "%out_dir%\ms_bad.vtk"
 echo.
 
 echo "=========="

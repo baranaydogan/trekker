@@ -1,7 +1,9 @@
 fieldRemove
 ===========
 
-removes a field from a tractogram (.vtk only)
+removes a field from a tractogram (.trx or .vtk) or a surface mesh (.vtk)
+
+The input can be a tractogram or a surface mesh, which is detected automatically.
 
 |
 
@@ -9,14 +11,14 @@ removes a field from a tractogram (.vtk only)
 
 .. code-block:: bash
 
-    ./trekker fieldRemove [OPTIONS] <input tractogram> <field name>
+    ./trekker fieldRemove [OPTIONS] <input> <field name>
 
 |
 
 **Positionals**
 
-- `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram
+- `<input> TEXT:FILE REQUIRED`
+  Input tractogram (.trx, .vtk) or surface mesh (.vtk). The file is modified in place.
 
 - `<field name> TEXT REQUIRED`
   Field name to remove
