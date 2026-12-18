@@ -25,7 +25,7 @@ void run_resample()
 {
 
     parseCommon(numberOfThreads, verbose);
-    if (!parseForceOutput(out_fname, force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_fname})) return;
     if (!ensureNoTrk(out_fname)) return;
 
     int optCounter = 0;
@@ -33,7 +33,7 @@ void run_resample()
     if (*countOpt)  optCounter++;
 
     if ((optCounter == 0) || (optCounter > 1)) {
-        std::cout << "Only one option allowed. Use either \"stepSize\" or \"stepCount\"." << std::endl << std::flush;
+        disp(MSG_ERROR,"Only one option allowed. Use either \"stepSize\" or \"stepCount\".");
         return;
     }
 

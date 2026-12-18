@@ -34,7 +34,7 @@ void run_fieldRemove()
     }
     
     if (fieldId==-1) {
-        disp(MSG_WARN,"Field %s was not found", field_name.c_str());
+        disp(MSG_ERROR,"Field %s was not found", field_name.c_str());
         return;
     }
 

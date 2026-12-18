@@ -30,6 +30,11 @@ void run_fieldImport()
     NIBR::TractogramReader tractogram(inp_tractogram_fname, false, isTrx);
     if (!tractogram.isReady()) return;
 
+    if (!isASCII && (getFileExtension(inp_field_fname) == "csv")) {
+        disp(MSG_ERROR,"Please use --isASCII to import values from a text file. Values must be separated by white space.");
+        return;
+    }
+
     disp(MSG_DEBUG,"Streamline count: %d", tractogram.numberOfStreamlines);
 
     // Check if this field already exists
@@ -43,7 +48,7 @@ void run_fieldImport()
     }
     
     if ((force==false) && (fieldId>-1)) {
-        std::cout << "A field with name \"" << inp_field_name << "\" already exists in the tractogram. Use --force or -f to overwrite." << std::endl;
+        disp(MSG_ERROR,"A field with name \"%s\" already exists in the tractogram. Use --force or -f to overwrite.", inp_field_name.c_str());
         return;
     }
 
@@ -54,15 +59,15 @@ void run_fieldImport()
         fields.erase(fields.begin()+fieldId);
     }    
 
-    std::string extension = inp_field_name.substr(inp_field_name.find_last_of(".") + 1);
-    
-    if (extension == "csv") {
-        NIBR::disp(MSG_ERROR,"Only binary files can be imported");
+    auto field = makeTractogramFieldFromFile(tractogram,inp_field_fname,inp_field_name,inp_field_owner,inp_field_type,inp_field_dimension,isASCII);
+
+    if (field.data == NULL) {
+        disp(MSG_ERROR,"Field could not be imported. The tractogram is not changed.");
+        for (auto& f : fields) clearField(f,tractogram);
         return;
-    } else {
-        auto field = makeTractogramFieldFromFile(tractogram,inp_field_fname,inp_field_name,inp_field_owner,inp_field_type,inp_field_dimension,isASCII);
-        fields.push_back(field);
     }
+
+    fields.push_back(field);
 
     NIBR::disp(MSG_DETAIL,"Writing %d fields", fields.size());
 
@@ -97,8 +102,10 @@ void fieldImport(CLI::App* app)
     app->add_option("<input_field_data_dimension>", inp_field_dimension,    "Dimension of the field data")
         ->required();
         
-    app->add_option("<field_name>",                 inp_field_name,         "Field name to write in the surface")
+    app->add_option("<field_name>",                 inp_field_name,         "Field name to write in the tractogram")
         ->required();
+
+    app->add_flag("--isASCII, -A",                  isASCII,                "Use this flag if the field data is in ASCII format, with values separated by white space");
 
     app->add_option("--verbose, -v",                verbose,                "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",                    force,                  "Force overwriting of existing file");

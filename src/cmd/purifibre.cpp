@@ -29,8 +29,8 @@ void run_purifibre()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_tractogram_fname,force)) return;
-    if (!parseForceOutput(out_fico,force)) return;
+    if (!parseForceOutput(out_tractogram_fname,force,{inp_tractogram_fname})) return;
+    if (!parseForceOutput(out_fico,force,{inp_tractogram_fname})) return;
 
     if (!ensureNoTrk(out_tractogram_fname)) return;
     if ((out_fico!="") && !ensureVTK(out_fico)) return;

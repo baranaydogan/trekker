@@ -34,11 +34,11 @@ maps tractogram features on an image
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--feature TEXT</td>
-           <td style="padding: 8px;">Name of output feature. Options are: "streamlineCount", "segmentLength" or "DEC_SegmentLength".</td>
+           <td style="padding: 8px;">Name of output feature. Options are: "streamlineCount", "segmentLength" or "DEC_segmentLength".</td>
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">--weights TEXT:FILE</td>
-           <td style="padding: 8px;">A binary file for streamline weights. Values should have float datatype.</td>
+           <td style="padding: 8px;">A binary file for streamline weights. Values should have float datatype. Works with the "segmentLength" and "DEC_segmentLength" features.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--anisotropicSmoothing [FLOAT,INT]</td>

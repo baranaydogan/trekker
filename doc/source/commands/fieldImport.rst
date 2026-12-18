@@ -1,7 +1,7 @@
 fieldImport
 ===========
 
-adds a new field with values read from a file (.vtk only)
+adds a new field with values read from a file (.trx or .vtk)
 
 |
 
@@ -31,7 +31,24 @@ adds a new field with values read from a file (.vtk only)
   Dimension of the field data
 
 - `<field name> TEXT REQUIRED`
-  Field name to write in the surface
+  Field name to write in the tractogram
+
+|
+
+**Options**
+
+.. raw:: html
+
+   <table style="width: 100%; border-collapse: collapse;">
+       <tr style="background-color: #f2f2f2;">
+           <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Option</th>
+           <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Description</th>
+       </tr>
+       <tr>
+           <td style="padding: 8px; font-weight: 500; border-bottom: 1px solid #000;">-A, --isASCII</td>
+           <td style="padding: 8px; border-bottom: 1px solid #000;">Use this flag if the field data is in ASCII format, with values separated by white space.</td>
+       </tr>
+   </table>
 
 |
 

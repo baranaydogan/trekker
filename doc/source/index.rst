@@ -174,18 +174,22 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
            <td style="padding: 8px;">Selects streamlines from a tractogram.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px;"><strong><a href="../commands/surface.html">surface</a></strong></td>
+           <td style="padding: 8px;">Surface mesh commands.</td>
+       </tr>
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/track.html">track</a></strong></td>
            <td style="padding: 8px;">Performs fiber tracking using parallel transport tractography (PTT) algorithm. PTT excels in reconstructing geometrically smooth and topographically organized fiber bundles.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/track2img.html">track2img</a></strong></td>
            <td style="padding: 8px;">Maps tractogram features on an image.</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/track2surf.html">track2surf</a></strong></td>
            <td style="padding: 8px;">Maps tractogram features on a surface.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; border-bottom: 1px solid #000;"><strong><a href="../commands/transform.html">transform</a></strong></td>
            <td style="padding: 8px; border-bottom: 1px solid #000;">Applies a transform on an input tractogram.</td>
        </tr>
@@ -418,6 +422,7 @@ August 6\ :sup:`th`, 2024
    commands/purifibre.rst
    commands/resample.rst
    commands/select.rst
+   commands/surface.rst
    commands/track.rst
    commands/track2img.rst
    commands/track2surf.rst

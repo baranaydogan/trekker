@@ -54,9 +54,12 @@ void run_info()
         bool isTractogram = false;
         bool isTrx = (ext == "trx");
 
+        // The file can also be a surface, so errors are not counted here
+        const std::size_t errorCount = NIBR::ERROR_COUNT();
         NIBR::disableTerminalOutput();
         NIBR::TractogramReader tractogram(inp_fname, false, isTrx);
         NIBR::enableTerminalOutput();
+        if (ext == "vtk") NIBR::ERROR_COUNT() = errorCount;
 
         if (tractogram.isReady()) {
 
@@ -65,6 +68,13 @@ void run_info()
             } else {
                 if (tractogram.numberOfStreamlines  > 0) {
                     isTractogram = true;
+                } else {
+                    // This can be a surface, or a tractogram without any streamlines
+                    NIBR::disableTerminalOutput();
+                    NIBR::Surface surf(inp_fname);
+                    NIBR::enableTerminalOutput();
+                    NIBR::ERROR_COUNT() = errorCount;
+                    isTractogram = (surf.nv < 1);
                 }
             }
 
@@ -130,18 +140,13 @@ void run_info()
         (ext == "smoothwm")) {
         
         disp(MSG_DETAIL, "Surface");
-        NIBR::Surface surf(inp_fname);
-        surf.readMesh();
+        NIBR::Surface surf;
+        if (!readSurface(surf,inp_fname)) return;
         surf.printInfo();
         return;
     }
 
-    if (ext == "vtk") {
-        disp(MSG_INFO,"Unknown or corrupt .vtk format.");
-        return;
-    }
-
-    disp(MSG_INFO,"Unknown file format.");
+    disp(MSG_ERROR,"Unknown file format.");
     
     return;
 

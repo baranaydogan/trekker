@@ -22,25 +22,25 @@ void run_convert()
 { 
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_fname, reference})) return;
 
     std::string inp_ext = getFileExtension(inp_fname);
     std::string out_ext = getFileExtension(out_fname);
 
     if ( (out_ext == "trk") && ( (inp_ext == "tck") || (inp_ext == "vtk") ) && (reference == "") ) {
-        std::cout << "Conversion from .vtk/.tck to .trk requires a reference image to be specified using the --reference option." << std::endl << std::flush;
+        disp(MSG_ERROR,"Conversion from .vtk/.tck to .trk requires a reference image to be specified using the --reference option.");
         return;
     }
     
     if ( (inp_ext == "trk") && ( (out_ext == "tck") || (out_ext == "vtk") ) && (reference == "") ) {
-        std::cout << "Conversion from .trk to .vtk/.tck requires a reference image to be specified using the --reference option." << std::endl << std::flush;
+        disp(MSG_ERROR,"Conversion from .trk to .vtk/.tck requires a reference image to be specified using the --reference option.");
         return;
     }
 
     // Trk to trk conversion is ambigous if the user gives a reference image. For now let's not allow this. 
     // One can always first convert to vtk/tck and then to trk.
     if ( (inp_ext == "trk") && (out_ext == "trk") ) {
-        std::cout << "Nothing done. (.trk -> .trk conversion not supported.)" << std::endl << std::flush;
+        disp(MSG_ERROR,"Nothing done. (.trk -> .trk conversion not supported.)");
         return;
     }
 
@@ -56,7 +56,7 @@ void run_convert()
     // === Validate TRX dtype option ===
     if (out_ext == "trx") {
         if (trx_dtype != "float16" && trx_dtype != "float32") {
-            std::cout << "Invalid --dtype value: \"" << trx_dtype << "\". Must be float16 or float32." << std::endl << std::flush;
+            disp(MSG_ERROR,"Invalid --dtype value: \"%s\". Must be float16 or float32.", trx_dtype.c_str());
             return;
         }
     }
@@ -119,7 +119,7 @@ void run_convert()
     disp(MSG_DEBUG, "Finished reading input. Total batches processed: %d.", batch_count);
 
     if (!writer.close()) {
-        disp(MSG_DEBUG, "Failed to finalize and close output tractogram: %s", out_fname.c_str());
+        disp(MSG_ERROR, "Failed to finalize and close output tractogram: %s", out_fname.c_str());
     } else {
         disp(MSG_INFO, "Tractogram conversion successful!");
         disp(MSG_INFO, "Output written to: %s", out_fname.c_str());

@@ -40,7 +40,7 @@ void run_addColor()
             if (tmpFields[i].name == "RGB") fieldId = i;
         }
         if ((force==false) && (fieldId>-1)) {
-            std::cout << "A field with name RGB already exists in the tractogram. Use --force or -f to overwrite." << std::endl;
+            disp(MSG_ERROR,"A field with name RGB already exists in the tractogram. Use --force or -f to overwrite.");
             return;
         }
         fields = readTractogramFields(tractogram);

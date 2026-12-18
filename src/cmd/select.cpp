@@ -28,7 +28,7 @@ void run_select()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_fname, select_fname, label_list.empty() ? std::string() : label_list[0]})) return;
     if (!ensureNoTrk(out_fname)) return;
 
     int optCounter = 0;

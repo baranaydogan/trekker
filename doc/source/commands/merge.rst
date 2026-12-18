@@ -16,7 +16,7 @@ merges tractograms
 **Positionals**
 
 - `<output> TEXT REQUIRED`
-  Output tractogram (.vtk, .tck)
+  Output tractogram (.trx, .vtk, .tck). It can't be one of the included files, also when it matches a wildcard. Use ``--exclude`` in that case.
 
 |
 
@@ -31,7 +31,7 @@ merges tractograms
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">-i,--include</td>
-           <td style="padding: 8px;">List of tractograms or wildcards (.vtk, .tck, .trk) to include in the output, e.g.1. inp1.vtk inp2.tck, e.g.2. inp*.vtk, e.g.3. inp1*.tck inp2*.vtk</td>
+           <td style="padding: 8px;">List of tractograms or wildcards (.trx, .vtk, .tck, .trk) to include in the output, e.g.1. inp1.vtk inp2.tck, e.g.2. inp*.vtk, e.g.3. inp1*.tck inp2*.vtk</td>
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">-e,--exclude</td>

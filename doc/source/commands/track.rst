@@ -187,7 +187,7 @@ fiber tracker
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--discard_seed TEXT ...</td>
-           <td style="padding: 8px;">If a seed point falls into this region, it will be discarded.</td>
+           <td style="padding: 8px;">If a seed point falls into this region, it will be discarded. The region can be followed by its options, e.g. <code>surf.vtk 0.5 2D</code>. Repeat <code>--discard_seed</code> to use several regions.</td>
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">--skipSeed</td>

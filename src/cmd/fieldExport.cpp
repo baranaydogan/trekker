@@ -18,7 +18,7 @@ using namespace CMDARGS_FIELDEXPORT;
 void run_fieldExport()
 {
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_tractogram_fname})) return;
 
     if (!ensureVTKorTRX(inp_tractogram_fname)) return;
 
@@ -39,7 +39,7 @@ void run_fieldExport()
             if (owner==OWNER_NOTSET) 
                 owner = field.owner;
             else if (owner!=field.owner) {
-                std::cout << "All fields should be either POINT or STREAMLINE" << std::endl;
+                disp(MSG_ERROR,"All fields should be either POINT or STREAMLINE");
                 for (std::vector<NIBR::TractogramField>::iterator it=fields.begin(); it!=fields.end(); it++) {
                     clearField(*it,tractogram);
                 }
@@ -112,7 +112,7 @@ void run_fieldExport()
         fclose(out);
         
     } else {
-        NIBR::disp(MSG_WARN,"Field(s) not found");
+        NIBR::disp(MSG_ERROR,"Field(s) not found");
     }
     
 }

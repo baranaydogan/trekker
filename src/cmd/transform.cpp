@@ -25,7 +25,8 @@ void run_transform()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_fname, trans})) return;
+    if (!ensureNoTrk(out_fname)) return;
 
     std::ifstream file;
     file.open(trans.c_str());

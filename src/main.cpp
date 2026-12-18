@@ -42,6 +42,7 @@ int main(int argc, char *argv[]) {
     purifibre(app.add_subcommand("purifibre", ""));
     resample(app.add_subcommand("resample", ""));
     select(app.add_subcommand("select", ""));
+    surface_cmd(app.add_subcommand("surface", ""));
     track(app.add_subcommand("track", ""));
     track2img(app.add_subcommand("track2img", ""));
     track2surf(app.add_subcommand("track2surf", ""));  
@@ -67,6 +68,7 @@ int main(int argc, char *argv[]) {
         "purifibre",
         "resample",
         "select",
+        "surface",
         "track",
         "track2img",
         "track2surf",
@@ -113,6 +115,17 @@ int main(int argc, char *argv[]) {
             displayHelp(app.get_subcommand(dMRI_name)->get_subcommand(recon_name)->get_subcommand(tran_shi_2015_name)->help());
             NIBR::TERMINATE();
             return EXIT_SUCCESS;
+        }
+    }
+
+    // Handle surface subcommands
+    if ((argc == 3) && (std::string(argv[1]) == "surface")) {
+        for (const CLI::App* sub : app.get_subcommand("surface")->get_subcommands([](const CLI::App*){return true;})) {
+            if (argv[2] == sub->get_name()) {
+                displayHelp(sub->help());
+                NIBR::TERMINATE();
+                return EXIT_SUCCESS;
+            }
         }
     }
 
@@ -170,7 +183,7 @@ int main(int argc, char *argv[]) {
     }
 
     NIBR::TERMINATE();
-    return EXIT_SUCCESS;
+    return (NIBR::ERROR_COUNT() > 0) ? EXIT_FAILURE : EXIT_SUCCESS;
 
 }
 

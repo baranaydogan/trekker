@@ -18,7 +18,10 @@ static std::string TREKKER_EXE_STRING = "Trekker-v" + std::to_string(TREKKER_VER
                                                       std::to_string(TREKKER_VERSION_PATCH);
 
 void parseCommon(int& numberOfThreads, std::string verbose);
-bool parseForceOutput(std::string out_fname, bool force);
+
+// Returns false if the output can't be written, i.e., it already exists and force is not used, or it is one of the input files.
+// Input files should be given when they are still being read while the output is written. Otherwise both would be lost.
+bool parseForceOutput(std::string out_fname, bool force, const std::vector<std::string>& inp_fnames = {});
 void setInfo(CLI::App* app, const std::string& information);
 void displayHelp(const std::string& text);
 

@@ -355,7 +355,7 @@ void autoencoder_findClusterCenters(CLI::App* app)
     app->add_option("<output>",              out_path,           "Output latent representations of cluster centers (.clc).")
         ->required();
 
-    app->add_option("--closestStreamlines",  closest,            "Return a binary file (uint8_t) that marks the closest streamlines to the cluster centers with 1 and others with 0. (This can later be used with \"select\" command to get the streamlines.)");
+    app->add_option("--closestStreamlines",  closest,            "Return a binary file (.bin, uint8_t) that marks the closest streamlines to the cluster centers with 1 and others with 0. (This can later be used with \"select\" command to get the streamlines.)");
     app->add_flag("--histogram",             histogram,          "Plot cluster size histogram.");
 
     app->add_option("--model,-m",            model_spec,         "Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float");

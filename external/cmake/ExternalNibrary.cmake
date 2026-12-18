@@ -1,6 +1,6 @@
 # NIBRARY
 
-SET(NIBRARY_MIN_VERSION "0.5.2" CACHE STRING "Minimum nibrary version") 
+SET(NIBRARY_MIN_VERSION "0.6.0" CACHE STRING "Minimum nibrary version") 
 
 include("${CMAKE_CURRENT_LIST_DIR}/utils.cmake")
 

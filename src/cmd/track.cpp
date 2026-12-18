@@ -82,7 +82,7 @@ namespace CMDARGS_TRACK
 
     // Seeding options
     std::vector<std::string> seedInp;
-    std::vector<std::string> discardSeedInp;
+    std::vector<std::vector<std::string>> discardSeedInp; // One region, with its options, for each use of --discard_seed
     CLI::Option* seedTrials_option;
     int          seedTrials             = 1;
     CLI::Option* seedCount_option;
@@ -118,7 +118,12 @@ void run_track()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+
+    std::vector<std::string> inp_files = {xact_fname, seed_surf_fieldDensity};
+    for (const auto& list : {fod, pathway, seedInp, seed_surf_faceDensity, seed_surf_vertDensity}) inp_files.insert(inp_files.end(), list.begin(), list.end());
+    for (const auto& list : discardSeedInp) inp_files.insert(inp_files.end(), list.begin(), list.end());
+
+    if (!parseForceOutput(out_fname,force,inp_files)) return;
 
     if(!ensureNoTrk(out_fname)) return;
     std::string out_ext = getFileExtension(out_fname);
@@ -237,14 +242,14 @@ void run_track()
     if (*seedTrials_option)  trekker->seed_trials (seedTrials );
 
     if ((xact_fname == "") && !trekker->pathway_addSeed(seedInp)) {
-        disp(MSG_ERROR, "Missing seed.");
+        disp(MSG_ERROR, seedInp.empty() ? "Missing seed." : "Can't set the seed.");
         return;
     }
     
     std::vector<std::string> tmp;
-    for (size_t n = 0; n < discardSeedInp.size(); n++) {
+    for (const auto& region : discardSeedInp) {
         tmp.push_back("discard_seed");
-        tmp.push_back(discardSeedInp[n]);
+        tmp.insert(tmp.end(), region.begin(), region.end());
     }
     if (!trekker->pathway_addRule(tmp))  return;
     // =======================
@@ -287,7 +292,12 @@ void run_track()
 
     // =======================
     // RUN TREKKER
-    trekker->run(&writer);
+    if (!trekker->run(&writer)) {
+        disp(MSG_ERROR,"Tracking could not be started. No output is written.");
+        writer.close();
+        std::remove(out_fname.c_str());     // This was created above and it has no streamlines
+        return;
+    }
     disp(MSG_DEBUG,"Tracking finished");
 
     // =======================
@@ -637,7 +647,7 @@ void track(CLI::App *app)
     // Seeding options
     auto seeding = tracking->add_option_group("SEEDING PARAMETERS");
     seeding->add_option ("--seed, -s",                              seedInp,         "Seed definition")->multi_option_policy(CLI::MultiOptionPolicy::Throw);
-    seeding->add_option ("--discard_seed",                          discardSeedInp,  "If a seed point falls into this region, it will be discarded")->multi_option_policy(CLI::MultiOptionPolicy::Throw);
+    seeding->add_option ("--discard_seed",                          discardSeedInp,  "If a seed point falls into this region, it will be discarded. The region can be followed by its options, e.g. \"surf.vtk 0.5 2D\". Repeat --discard_seed to use several regions.")->multi_option_policy(CLI::MultiOptionPolicy::TakeAll);
     seeding->add_flag   ("--skipSeed",                              skipSeed,        "Does not output the points that are within seed region");
     // seeding->add_flag   ("--allowEdgeSeeds",                        allowEdgeSeeds,  "Allows seeding at the edges of pathway rules. Default: false");
     seedTrials_option  = seeding->add_option ("--seed_trials",      seedTrials,      "Sets the maximum number of attempts to generate streamline from the seed point. Default=1.");

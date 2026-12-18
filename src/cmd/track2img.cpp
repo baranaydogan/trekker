@@ -34,10 +34,10 @@ void run_track2img()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_fname, weights, template_image, mask_image})) return;
     
     if ((feature!="streamlineCount") && (feature!="segmentLength") && (feature!="DEC_segmentLength") ) {
-        std::cout << "Feature can be \"streamlineCount\", \"segmentLength\" or \"DEC_segmentLength\" " << std::endl << std::flush;
+        disp(MSG_ERROR,"Feature can be \"streamlineCount\", \"segmentLength\" or \"DEC_segmentLength\"");
         return;
     }
 
@@ -46,36 +46,36 @@ void run_track2img()
     }
 
     if ((template_image!="") && ((bbox.empty()==false) || (voxDim.empty()==false))) {
-        std::cout << "Only one of --template, --bbox or --voxDim must be defined." << std::endl << std::flush;
+        disp(MSG_ERROR,"Only one of --template, --bbox or --voxDim must be defined.");
         return;
     }
     
     if ((bbox.empty()==false) && ((template_image!="")  || (voxDim.empty()==false))) {
-        std::cout << "Only one of --template, --bbox or --voxDim must be defined." << std::endl << std::flush;
+        disp(MSG_ERROR,"Only one of --template, --bbox or --voxDim must be defined.");
         return;
     } else if (bbox.empty()==false) {
         if ( (bbox.size()!=6) && (bbox.size()!=7) && (bbox.size()!=9) ) {
-            std::cout << "Options for bbox are: \n    (i) \"x_min x_max y_min y_max z_min z_max\" (an isotropic voxel dimension of 1 will be assumed.)\n   (ii) \"x_min x_max y_min y_max z_min z_max voxDim\" (an isotropic voxel dimension of voxDim will be assumed.)\n  (iii) \"x_min x_max y_min y_max z_min z_max xVoxDim yVoxDim zVoxDim\" " << std::endl << std::flush;
+            disp(MSG_ERROR,"Options for bbox are: \n    (i) \"x_min x_max y_min y_max z_min z_max\" (an isotropic voxel dimension of 1 will be assumed.)\n   (ii) \"x_min x_max y_min y_max z_min z_max voxDim\" (an isotropic voxel dimension of voxDim will be assumed.)\n  (iii) \"x_min x_max y_min y_max z_min z_max xVoxDim yVoxDim zVoxDim\"");
             return;
         }
     }
 
     if ( (voxDim.empty()==false) && ((template_image!="")  ||   (bbox.empty()==false)) ) {
-        std::cout << "Only one of --template, --bbox or --voxDim must be defined." << std::endl << std::flush;
+        disp(MSG_ERROR,"Only one of --template, --bbox or --voxDim must be defined.");
         return;
     } else if (voxDim.empty()==false) {
         if ( (voxDim.size()!=1) && (voxDim.size()!=3) ) {
-            std::cout << "Options for voxDim are: \n    (i) a single value that will be used for all dimensions\n   (ii) one value for each three dimensions seperated by space" << std::endl << std::flush;
+            disp(MSG_ERROR,"Options for voxDim are: \n    (i) a single value that will be used for all dimensions\n   (ii) one value for each three dimensions seperated by space");
             return;
         }
     }
     
     if (std::get<0>(smoothing)<0) {
-        std::cout << "Standard deviation for anisotropic Gaussian smoothing can't be smaller than 0." << std::endl << std::flush;
+        disp(MSG_ERROR,"Standard deviation for anisotropic Gaussian smoothing can't be smaller than 0.");
         return;
     }
     if (std::get<1>(smoothing)<0) {
-        std::cout << "Computation density for anisotropic Gaussian smoothing can't be smaller than 0." << std::endl << std::flush;
+        disp(MSG_ERROR,"Computation density for anisotropic Gaussian smoothing can't be smaller than 0.");
         return;
     }
 
@@ -83,14 +83,31 @@ void run_track2img()
     NIBR::TractogramReader tractogram(inp_fname);
 
     if (tractogram.numberOfStreamlines<1) {
-        std::cout << "Empty tractogram" << std::endl;
-        //return;
+        if (bbox.empty() && (template_image=="")) {
+            disp(MSG_ERROR,"Empty tractogram. Use --template or --bbox to define the output image.");
+            return;
+        }
+        disp(MSG_WARN,"Empty tractogram");
+    }
+
+    if (weights!="") {
+
+        if (feature=="streamlineCount") {
+            disp(MSG_ERROR,"--weights can't be used with the \"streamlineCount\" feature, which has integer values. Please use \"segmentLength\" or \"DEC_segmentLength\" instead.");
+            return;
+        }
+
+        if (std::filesystem::file_size(weights) != (tractogram.numberOfStreamlines * sizeof(float))) {
+            disp(MSG_ERROR,"Weights file must have one float value (4 bytes) for each of the %zu streamlines.", tractogram.numberOfStreamlines);
+            return;
+        }
+
     }
 
     // Prep for spherical function output
     if (sfRes>0) {
         if ( (sfRes%2 == 0) || (sfRes>31) ){
-            std::cout << "Spherical domain resolution can only be an odd positive integer up to 31."  << std::endl << std::flush;
+            disp(MSG_ERROR,"Spherical domain resolution can only be an odd positive integer up to 31.");
             return;
         }
         NIBR::SF::init(true,sfRes);
@@ -99,7 +116,7 @@ void run_track2img()
     // Prep for spherical harmonics output
     if (shOrder>0) {
         if (shOrder%2 == 1) {
-            std::cout << "Spherical harmonics order should be a positive even integer."  << std::endl << std::flush;
+            disp(MSG_ERROR,"Spherical harmonics order should be a positive even integer.");
             return;
         }
         sfRes = (sfRes>0) ? sfRes : 17;
@@ -135,7 +152,7 @@ void run_track2img()
                     pd.push_back(pd[0]);
                     pd.push_back(pd[0]);
                 } else if (pd.size()!=3) {
-                    std::cout << "pixel dimension should be either a single isotropic value or 3 values corresponding to x, y and z dimensions" << std::endl << std::flush;
+                    disp(MSG_ERROR,"pixel dimension should be either a single isotropic value or 3 values corresponding to x, y and z dimensions");
                     return;
                 }
                 pd.push_back(1.0f);
@@ -175,7 +192,12 @@ void run_track2img()
 
         if (sfRes>0) {
             allocateGrid_4segmentLength_sf(&gridder);
-            gridder.run(processor_4segmentLength_sf<float>, outputCompiler_4segmentLength_sf<float>);
+            if (weights!="") {
+                gridder.setWeights(weights, STREAMLINE_WEIGHT);
+                gridder.run(processor_4segmentLength_sf_weighted<float>, outputCompiler_4segmentLength_sf<float>);
+            } else {
+                gridder.run(processor_4segmentLength_sf<float>, outputCompiler_4segmentLength_sf<float>);
+            }
             deallocateGrid_4segmentLength_sf(&gridder);
         }
         else if (weights!="") {
@@ -218,7 +240,7 @@ void run_track2img()
     if (feature=="DEC_segmentLength") {
 
         if (sfRes>0) {
-            std::cout << "Spherical harmonics output can't be written for DEC_segmentLength feature."  << std::endl << std::flush;
+            disp(MSG_ERROR,"Spherical harmonics output can't be written for DEC_segmentLength feature.");
             return;
         }
 
@@ -283,7 +305,12 @@ void run_track2img()
         gridder.anisotropicSmoothing(smoothing);
 
         allocateGrid_4DECsegmentLength(&gridder);
-        gridder.run(processor_4DECsegmentLength<float>, outputCompiler_4DECsegmentLength<float>);
+        if (weights!="") {
+            gridder.setWeights(weights, STREAMLINE_WEIGHT);
+            gridder.run(processor_4DECsegmentLength_weighted<float>, outputCompiler_4DECsegmentLength<float>);
+        } else {
+            gridder.run(processor_4DECsegmentLength<float>, outputCompiler_4DECsegmentLength<float>);
+        }
         deallocateGrid_4DECsegmentLength(&gridder);
 
         img.write(out_fname);
@@ -359,7 +386,7 @@ void track2img(CLI::App* app)
 
     app->add_option("--feature", feature, "Name of output feature. Options are: \"streamlineCount\", \"segmentLength\" or \"DEC_segmentLength\".");
 
-    app->add_option("--weights", weights, "A binary file for streamline weights. Values should have float datatype.")
+    app->add_option("--weights", weights, "A binary file for streamline weights. Values should have float datatype. Works with the \"segmentLength\" and \"DEC_segmentLength\" features.")
         ->check(CLI::ExistingFile);
 
     app->add_option("--anisotropicSmoothing", smoothing, "Standard deviation of the Gaussian kernel, and computation density for anisotropic smoothing. Default=0 0");

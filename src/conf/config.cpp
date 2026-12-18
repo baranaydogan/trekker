@@ -60,8 +60,18 @@ void parseCommon(int& numberOfThreads, std::string verbose)
 
 }
 
-bool parseForceOutput(std::string out_fname, bool force)
+bool parseForceOutput(std::string out_fname, bool force, const std::vector<std::string>& inp_fnames)
 {
+    if (existsFile(out_fname)) {
+        for (const auto& inp : inp_fnames) {
+            std::error_code ec; // Set when inp is not a file, e.g., the name of a pathway rule
+            if (std::filesystem::equivalent(inp, out_fname, ec) && !ec) {
+                disp(MSG_ERROR,"Output file, %s, is also an input. Please use a different output file.", out_fname.c_str());
+                return false;
+            }
+        }
+    }
+
     if ((force==false) && (existsFile(out_fname))) {
         disp(MSG_ERROR,"Output file, %s, already exists. Use --force or -f to overwrite it.", out_fname.c_str());   
         return false;

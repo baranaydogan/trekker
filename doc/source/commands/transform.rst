@@ -16,13 +16,13 @@ transform tractogram
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<transform> TEXT:FILE REQUIRED`
   4x4 transform matrix (.mat, .txt). (.mat is ANTs' format.)
 
 - `<output tractogram> TEXT REQUIRED`
-  Output tractogram (.vtk, .tck)
+  Output tractogram (.trx, .vtk, .tck)
 
 |
 

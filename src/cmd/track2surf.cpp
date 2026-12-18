@@ -26,7 +26,7 @@ void run_track2surf()
     if (!parseForceOutput(out_surface,force)) return;
 
     if ((feature!="streamlineDensity") && (feature!="streamlineCount") && (feature!="contactAngle") && (feature!="contactDirection")) {
-        std::cout << "Feature can be \"streamlineDensity\", \"streamlineCount\", \"contactAngle\" and \"contactDirection\"" << std::endl << std::flush;
+        disp(MSG_ERROR,"Feature can be \"streamlineDensity\", \"streamlineCount\", \"contactAngle\" and \"contactDirection\"");
         return;
     }
     
@@ -35,8 +35,7 @@ void run_track2surf()
     if(!tractogram.isReady()) return;
     
     if (tractogram.numberOfStreamlines<1) {
-        std::cout << "Empty tractogram" << std::endl;
-        std::cout << "0 streamlines are written."  << std::endl << std::flush;
+        disp(MSG_ERROR,"Empty tractogram. No output is written.");
         return;
     }
     
@@ -61,7 +60,7 @@ void run_track2surf()
     }
     
     if ((force==false) && (fieldId>-1)) {
-        std::cout << "A field with name \"" << field_name << "\" already exists in the input surface mesh. Use --force or -f to overwrite." << std::endl<< std::flush;
+        disp(MSG_ERROR,"A field with name \"%s\" already exists in the input surface mesh. Use --force or -f to overwrite.", field_name.c_str());
         return;
     }
     

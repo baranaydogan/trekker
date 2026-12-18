@@ -162,11 +162,11 @@ void run_harp()
 {
 
     parseCommon(numberOfThreads,verbose);
-    parseForceOutput(out_labels,force);
+    if (!parseForceOutput(out_labels,force,{inp_fname, xact_fname})) return;
     bool writeCourseLabels = (out_course_labels != "");
     bool writeCounts       = (out_counts != "");
-    if (writeCourseLabels && !parseForceOutput(out_course_labels,force)) return;
-    if (writeCounts       && !parseForceOutput(out_counts,force)) return;
+    if (writeCourseLabels && !parseForceOutput(out_course_labels,force,{inp_fname, xact_fname})) return;
+    if (writeCounts       && !parseForceOutput(out_counts,force,{inp_fname, xact_fname})) return;
 
     // Initialize tractogram
     NIBR::TractogramReader tractogram(inp_fname);

@@ -23,7 +23,7 @@ std::vector<std::string> resolveInputPatterns(const std::vector<std::string>& pa
         std::vector<std::string> tmp = getMatchingFiles(inp);
         for (const std::string& f : tmp) {
             auto ext = getFileExtension(f);
-            if ((ext == "vtk") || (ext == "tck") || (ext == "trk")){
+            if ((ext == "trx") || (ext == "vtk") || (ext == "tck") || (ext == "trk")){
                 resolvedFiles.push_back(f);
             }
         }
@@ -72,9 +72,12 @@ void run_merge()
     NIBR::removeIdx(filesToInc,indicesToExclude);
 
     if (filesToInc.empty()) {
-        disp(MSG_INFO, "No input files found after resolving patterns.");
+        disp(MSG_ERROR, "No input files found after resolving patterns.");
         return;
     }
+
+    // A wildcard can also match an output from a previous run
+    if (!parseForceOutput(out_fname,force,filesToInc)) return;
 
     disp(MSG_DEBUG, "Found %zu unique tractogram files to merge:", filesToInc.size());
     for (size_t i = 0; i < filesToInc.size(); ++i) {
@@ -154,7 +157,7 @@ void merge(CLI::App* app)
 
     app->description("merges tractograms");
 
-    app->add_option("<output>",              out_fname,          "Output tractogram (.trx, .vtk, .tck)")
+    app->add_option("<output>",              out_fname,          "Output tractogram (.trx, .vtk, .tck). It can't be one of the included files, also when it matches a wildcard. Use --exclude in that case.")
         ->required();
 
     app->add_option("--include,-i",          inp_fnames,         "List of tractograms or wildcards (.trx, .vtk, .tck, .trk) to include in the output, e.g.1. inp1.vtk inp2.tck, e.g.2. inp*.vtk, e.g.3. inp1*.tck inp2*.vtk")

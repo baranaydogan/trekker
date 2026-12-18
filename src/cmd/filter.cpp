@@ -19,7 +19,7 @@ namespace CMDARGS_FILTER
  
     std::vector<std::string> pathway; 
     std::vector<std::string> seedList;
-    std::vector<std::string> discardSeedList;
+    std::vector<std::vector<std::string>> discardSeedList; // One region, with its options, for each use of --discard_seed
 
     // Xact options
     std::string xact_fname               = "";
@@ -44,8 +44,13 @@ void run_filter()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
-    if (saveDisc!="") { if (!parseForceOutput(saveDisc,force)) return; }
+
+    std::vector<std::string> inp_files = {inp_fname, xact_fname};
+    for (const auto& list : {pathway, seedList}) inp_files.insert(inp_files.end(), list.begin(), list.end());
+    for (const auto& list : discardSeedList) inp_files.insert(inp_files.end(), list.begin(), list.end());
+
+    if (!parseForceOutput(out_fname,force,inp_files)) return;
+    if (saveDisc!="") { if (!parseForceOutput(saveDisc,force,inp_files)) return; }
 
     if (!ensureNoTrk(out_fname)) return;
 
@@ -60,7 +65,7 @@ void run_filter()
 
     if (reader.numberOfStreamlines < 1) {
         NIBR::Tractogram track;
-        disp(MSG_ERROR,"Empty tractogram file.");
+        disp(MSG_WARN,"Empty tractogram file.");
         NIBR::writeTractogram(out_fname, track);
         return;
     }  
@@ -106,9 +111,9 @@ void run_filter()
     // =======================
 
     std::vector<std::string> tmp;
-    for (size_t n = 0; n < discardSeedList.size(); n++) {
+    for (const auto& region : discardSeedList) {
         tmp.push_back("discard_seed");
-        tmp.push_back(discardSeedList[n]);
+        tmp.insert(tmp.end(), region.begin(), region.end());
     }
 
     auto discardSeed = parsePathwayInput(tmp);
@@ -277,7 +282,7 @@ void filter(CLI::App *app)
 
     app->add_option("--pathway, -p",         pathway,            "Pathway rule")->multi_option_policy(CLI::MultiOptionPolicy::TakeAll);
     app->add_option("--seed, -s",            seedList,           "Seed definition")->multi_option_policy(CLI::MultiOptionPolicy::Throw);
-    app->add_option("--discard_seed",        discardSeedList,    "Discard seed definition")->multi_option_policy(CLI::MultiOptionPolicy::Throw);
+    app->add_option("--discard_seed",        discardSeedList,    "If a seed point falls into this region, it will be discarded. The region can be followed by its options, e.g. \"surf.vtk 0.5 2D\". Repeat --discard_seed to use several regions.")->multi_option_policy(CLI::MultiOptionPolicy::TakeAll);
     app->add_option("--minlength",           minlength,          "Minimum length of the tracks. Default=0");
     app->add_option("--maxlength",           maxlength,          "Maximum length of the tracks. Default=infinite");
 

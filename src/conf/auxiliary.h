@@ -8,6 +8,15 @@ bool ensureNoTrk(std::string fname);
 bool ensureSURF(std::string fname);
 bool ensureIMG(std::string fname);
 
+// Reads a surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm). Fields are only read from .vtk files.
+bool readSurface(NIBR::Surface& surf, const std::string& fname, bool readFields = false);
+
+// Checks if a Freesurfer .annot file has one value for each vertex of the surface
+bool ensureAnnotMatchesSurface(const std::string& annot_fname, const NIBR::Surface& surf);
+
+// Makes a vertex field that is 1 where isSelected is true, and 0 elsewhere. Values are read either from a mask file or from a field of the surface.
+bool makeVertexMask(NIBR::Surface& surf, const std::string& mask_fname, const std::string& field_name, const std::function<bool(float)>& isSelected, NIBR::SurfaceField& mask);
+
 std::string center_text(std::string input, std::size_t width);
 std::string wrap_text(const std::string &text, std::size_t subsequent_indent, std::size_t width);
 

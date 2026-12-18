@@ -22,12 +22,12 @@ void run_diff()
     parseCommon(numberOfThreads,verbose);
 
     if (out_diff_fname=="" && out_same_fname=="") {
-        std::cout << "Either out_diff or out_same has to be defined. "<< std::endl << std::flush;
+        disp(MSG_ERROR,"Either out_diff or out_same has to be defined.");
         return;
     }
 
-    if ((out_diff_fname!="")&&(!parseForceOutput(out_diff_fname,force)&&(!ensureNoTrk(out_diff_fname)))) return;
-    if ((out_same_fname!="")&&(!parseForceOutput(out_same_fname,force)&&(!ensureNoTrk(out_same_fname)))) return;
+    if ((out_diff_fname!="")&&(!ensureNoTrk(out_diff_fname) || !parseForceOutput(out_diff_fname,force,{inp_fname, ref_fname}))) return;
+    if ((out_same_fname!="")&&(!ensureNoTrk(out_same_fname) || !parseForceOutput(out_same_fname,force,{inp_fname, ref_fname}))) return;
 
 
     // Initialize readers

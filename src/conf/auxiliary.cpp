@@ -101,3 +101,98 @@ bool ensureIMG(std::string fname)
     disp(MSG_ERROR,"Unsupported file format: %s (only nii/nii.gz are supported)", fname.c_str());
     return false;
 }
+
+bool readSurface(NIBR::Surface& surf, const std::string& fname, bool readFields)
+{
+    if (!surf.readHeader(fname) || !surf.readMesh() || (surf.nv < 1) || (surf.nf < 1)) {
+        disp(MSG_ERROR,"Can't read surface mesh: %s", fname.c_str());
+        return false;
+    }
+
+    if (readFields && (surf.extension == "vtk") && !surf.readFields()) {
+        disp(MSG_ERROR,"Can't read the fields of surface mesh: %s", fname.c_str());
+        return false;
+    }
+
+    return true;
+}
+
+bool ensureAnnotMatchesSurface(const std::string& annot_fname, const NIBR::Surface& surf)
+{
+    // .annot files start with the number of vertices, which is a big-endian integer
+    unsigned char b[4] = {0,0,0,0};
+    std::ifstream annot(annot_fname, std::ios::binary);
+    annot.read(reinterpret_cast<char*>(b), 4);
+
+    const int64_t count = (int64_t(b[0]) << 24) | (int64_t(b[1]) << 16) | (int64_t(b[2]) << 8) | int64_t(b[3]);
+
+    if (!annot || (count != surf.nv)) {
+        disp(MSG_ERROR,"Number of vertices in %s (%d) does not match the surface mesh (%d)", annot_fname.c_str(), int(count), surf.nv);
+        return false;
+    }
+
+    return true;
+}
+
+bool makeVertexMask(NIBR::Surface& surf, const std::string& mask_fname, const std::string& field_name, const std::function<bool(float)>& isSelected, NIBR::SurfaceField& mask)
+{
+    if (mask_fname.empty() == field_name.empty()) {
+        disp(MSG_ERROR,"Please use either the --mask or the --field option.");
+        return false;
+    }
+
+    NIBR::SurfaceField values;
+
+    if (!mask_fname.empty()) {
+
+        if (getFileExtension(mask_fname) == "annot") {
+            if (!ensureAnnotMatchesSurface(mask_fname, surf)) return false;
+            values = std::get<0>(NIBR::Surface::readFreesurferAnnot(mask_fname, ""));
+        } else {
+            if (std::filesystem::file_size(mask_fname) != (size_t(surf.nv) * sizeof(int))) {
+                disp(MSG_ERROR,"Mask file must be a .annot file, or a binary file with one 32-bit integer for each of the %d vertices", surf.nv);
+                return false;
+            }
+            values = surf.makeFieldFromFile(mask_fname, "mask", "VERTEX", "int", 1, "", false);
+        }
+
+    } else {
+
+        if (surf.extension != "vtk") {
+            disp(MSG_ERROR,"Fields can only be read from .vtk files");
+            return false;
+        }
+
+        values = surf.readField(field_name);
+
+        if ((values.idata == NULL) && (values.fdata == NULL)) {
+            disp(MSG_ERROR,"Field \"%s\" was not found", field_name.c_str());
+            return false;
+        }
+
+        if (values.dimension != 1) {
+            disp(MSG_ERROR,"Only 1 dimensional fields are supported. Field \"%s\" has %d dimensions", field_name.c_str(), values.dimension);
+            surf.clearField(values);
+            return false;
+        }
+
+    }
+
+    const int N = (values.owner == NIBR::FACE) ? surf.nf : surf.nv;
+
+    std::vector<int> selected(N);
+    for (int n = 0; n < N; n++) {
+        selected[n] = isSelected((values.idata != NULL) ? float(values.idata[n][0]) : values.fdata[n][0]) ? 1 : 0;
+    }
+
+    if (values.owner == NIBR::FACE) {
+        mask = surf.makeFaceField("mask", selected);
+        surf.convert2VertField(mask);
+    } else {
+        mask = surf.makeVertField("mask", selected);
+    }
+
+    surf.clearField(values);
+
+    return true;
+}

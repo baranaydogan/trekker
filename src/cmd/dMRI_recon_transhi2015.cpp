@@ -40,8 +40,8 @@ using namespace CMDARGS_DMRI_RECON_TRANSHI2015;
 void run_dMRI_recon_transhi2015()
 {
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_FOD_img,force)) return;
-    if (!parseForceOutput(out_TM_img,force))  return;
+    if (!parseForceOutput(out_FOD_img,force,{inp_dMRI_img, inp_mask_img})) return;
+    if (!parseForceOutput(out_TM_img,force,{inp_dMRI_img, inp_mask_img}))  return;
 
     // Check bval and bvec
     auto grad = NIBR::readGradTable(std::get<0>(grad_fnames), std::get<1>(grad_fnames));

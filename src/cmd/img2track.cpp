@@ -21,7 +21,7 @@ void run_map2track()
 {
 
     parseCommon(numberOfThreads,verbose);
-    if (!parseForceOutput(out_fname,force)) return;
+    if (!parseForceOutput(out_fname,force,{inp_image, inp_tractogram})) return;
     
     // Initialize tractogram and make copies for multithreader
     NIBR::TractogramReader tractogram(inp_tractogram);
@@ -29,7 +29,7 @@ void run_map2track()
     int N = tractogram.numberOfStreamlines;
 
     if (N<1) {
-        std::cout << "Empty tractogram" << std::endl;
+        disp(MSG_ERROR,"Empty tractogram. No output is written.");
         return;
     }
     
