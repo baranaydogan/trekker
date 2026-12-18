@@ -4,6 +4,7 @@
 .clangd
 releases/
 doc/build/
+test/private/
 CLAUDE.md
 build/
 build*/

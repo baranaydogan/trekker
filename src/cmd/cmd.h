@@ -31,6 +31,7 @@ void harp(CLI::App* app);
 void img2track(CLI::App* app);
 void info(CLI::App* app);
 void merge(CLI::App* app);
+void prepSuper(CLI::App* app);
 void prepXact(CLI::App* app);
 void purifibre(CLI::App* app);
 void resample(CLI::App* app);

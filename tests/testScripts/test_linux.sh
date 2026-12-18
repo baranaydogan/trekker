@@ -494,7 +494,7 @@ echo "=========="
 echo "===Test 31: Display help of all commands (there should be one usage line for each command)"
 echo "=========="
 echo
-for command in addColor convert diff dMRI fieldExport fieldImport fieldRemove filter harp img2track info merge prepXact purifibre resample select surface track track2img track2surf transform; do
+for command in addColor convert diff dMRI fieldExport fieldImport fieldRemove filter harp img2track info merge prepSuper prepXact purifibre resample select surface track track2img track2surf transform; do
   ${trekker} $command | grep "Usage:"
 done
 
@@ -1250,6 +1250,33 @@ python3 check_output.py message "valid transform" "$trekker" transform "$out_dir
 python3 check_output.py message "valid transform" "$trekker" transform "$test_data_dir/random_1K.vtk" "$out_dir/inputs/transform_invalid.txt" "$out_dir/ts_bad.vtk"
 python3 check_output.py message "valid transform" "$trekker" transform "$test_data_dir/random_1K.vtk" "$out_dir/inputs/vert_ones.int" "$out_dir/ts_bad.vtk"
 python3 check_output.py missing "$out_dir/ts_bad.vtk"
+
+
+echo
+echo
+echo "=========="
+echo "===Test 62: prepSuper"
+echo "=========="
+echo
+echo "--- Both hemispheres from a Freesurfer folder ---"
+python3 check_output.py runs "$trekker" prepSuper "$out_dir/inputs/fs" --out_labels "$out_dir/ps_labels.nii.gz" --out_dist "$out_dir/ps_dist.nii.gz" --out_depth "$out_dir/ps_depth.nii.gz" --out_superpeaks "$out_dir/ps_peaks.nii.gz" --out_WM_surf "$out_dir/ps_WM.vtk" --out_deepWM_surf "$out_dir/ps_deepWM.vtk"
+python3 check_output.py sum "$out_dir/ps_labels.nii.gz" 50000 51000
+python3 check_output.py sum "$out_dir/ps_dist.nii.gz" 86500 87500
+python3 check_output.py exists "$out_dir/ps_depth.nii.gz" "$out_dir/ps_peaks.nii.gz"
+python3 check_output.py vertices "$trekker" "$out_dir/ps_WM.vtk" 7800 8600
+python3 check_output.py vertices "$trekker" "$out_dir/ps_deepWM.vtk" 7100 7900
+echo "--- Single surface, which has half of the sums ---"
+python3 check_output.py runs "$trekker" prepSuper --inp_surface "$out_dir/inputs/fs/surf/lh.white" --inp_ref_image "$out_dir/inputs/fs/mri/orig.mgz" --inp_labels "$out_dir/inputs/fs/label/lh.cortex.label" --out_labels "$out_dir/ps_lh_labels.nii.gz" --out_dist "$out_dir/ps_lh_dist.nii.gz"
+python3 check_output.py sum "$out_dir/ps_lh_labels.nii.gz" 25000 25500
+python3 check_output.py sum "$out_dir/ps_lh_dist.nii.gz" 43250 43750
+echo "--- Errors ---"
+python3 check_output.py message "No output specified" "$trekker" prepSuper "$out_dir/inputs/fs"
+python3 check_output.py message "already exists" "$trekker" prepSuper "$out_dir/inputs/fs" --out_dist "$out_dir/ps_dist.nii.gz"
+python3 check_output.py message "Required file not found" "$trekker" prepSuper "$out_dir/inputs" --out_labels "$out_dir/ps_bad.nii.gz"
+python3 check_output.py message "does not match the surface mesh" "$trekker" prepSuper --inp_surface "$out_dir/inputs/fs/surf/lh.white" --inp_ref_image "$out_dir/inputs/fs/mri/orig.mgz" --inp_labels "$out_dir/inputs/bad.label" --out_labels "$out_dir/ps_bad.nii.gz"
+python3 check_output.py message "Reference image must be" "$trekker" prepSuper --inp_surface "$out_dir/inputs/fs/surf/lh.white" --inp_ref_image "$out_dir/ps_dist.nii.gz" --inp_labels "$out_dir/inputs/fs/label/lh.cortex.label" --out_labels "$out_dir/ps_bad.nii.gz"
+python3 check_output.py message "Requires either Freesurfer directory" "$trekker" prepSuper --inp_surface "$out_dir/inputs/fs/surf/lh.white" --out_labels "$out_dir/ps_bad.nii.gz"
+python3 check_output.py missing "$out_dir/ps_bad.nii.gz"
 
 
 echo

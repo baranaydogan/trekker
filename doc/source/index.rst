@@ -158,38 +158,42 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
            <td style="padding: 8px;">Merges tractograms or surface meshes.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px;"><strong><a href="../commands/prepSuper.html">prepSuper</a></strong></td>
+           <td style="padding: 8px;">Generates surface based priors for superficial fiber tracking (experimental).</td>
+       </tr>
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/prepXact.html">prepXact</a></strong></td>
            <td style="padding: 8px;">Creates XACT surfaces for whole-brain tractography.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/purifibre.html">purifibre</a></strong></td>
            <td style="padding: 8px;">Removes spurious streamlines from tractograms</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/resample.html">resample</a></strong></td>
            <td style="padding: 8px;">Resamples streamlines in a tractogram.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/select.html">select</a></strong></td>
            <td style="padding: 8px;">Selects streamlines from a tractogram.</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/surface.html">surface</a></strong></td>
            <td style="padding: 8px;">Surface mesh commands.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/track.html">track</a></strong></td>
            <td style="padding: 8px;">Performs fiber tracking using parallel transport tractography (PTT) algorithm. PTT excels in reconstructing geometrically smooth and topographically organized fiber bundles.</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/track2img.html">track2img</a></strong></td>
            <td style="padding: 8px;">Maps tractogram features on an image.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/track2surf.html">track2surf</a></strong></td>
            <td style="padding: 8px;">Maps tractogram features on a surface.</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px; border-bottom: 1px solid #000;"><strong><a href="../commands/transform.html">transform</a></strong></td>
            <td style="padding: 8px; border-bottom: 1px solid #000;">Applies a transform on a tractogram or a surface mesh.</td>
        </tr>
@@ -418,6 +422,7 @@ August 6\ :sup:`th`, 2024
    commands/img2track.rst
    commands/info.rst
    commands/merge.rst
+   commands/prepSuper.rst
    commands/prepXact.rst
    commands/purifibre.rst
    commands/resample.rst

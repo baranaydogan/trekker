@@ -368,7 +368,7 @@ echo "=========="
 echo "===Test 31: Display help of all commands (there should be one usage line for each command)"
 echo "=========="
 echo.
-for %%c in (addColor convert diff dMRI fieldExport fieldImport fieldRemove filter harp img2track info merge prepXact purifibre resample select surface track track2img track2surf transform) do (
+for %%c in (addColor convert diff dMRI fieldExport fieldImport fieldRemove filter harp img2track info merge prepSuper prepXact purifibre resample select surface track track2img track2surf transform) do (
     call "%batchDir%trekker_win.exe" %%c | findstr "Usage:"
 )
 echo.
@@ -1065,6 +1065,31 @@ python "%batchDir%check_output.py" message "valid transform" "%batchDir%trekker_
 python "%batchDir%check_output.py" message "valid transform" "%batchDir%trekker_win.exe" transform "%test_data_dir%\random_1K.vtk" "%out_dir%\inputs\transform_invalid.txt" "%out_dir%\ts_bad.vtk"
 python "%batchDir%check_output.py" message "valid transform" "%batchDir%trekker_win.exe" transform "%test_data_dir%\random_1K.vtk" "%out_dir%\inputs\vert_ones.int" "%out_dir%\ts_bad.vtk"
 python "%batchDir%check_output.py" missing "%out_dir%\ts_bad.vtk"
+echo.
+
+echo "=========="
+echo "===Test 62: prepSuper"
+echo "=========="
+echo.
+echo --- Both hemispheres from a Freesurfer folder ---
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" prepSuper "%out_dir%\inputs\fs" --out_labels "%out_dir%\ps_labels.nii.gz" --out_dist "%out_dir%\ps_dist.nii.gz" --out_depth "%out_dir%\ps_depth.nii.gz" --out_superpeaks "%out_dir%\ps_peaks.nii.gz" --out_WM_surf "%out_dir%\ps_WM.vtk" --out_deepWM_surf "%out_dir%\ps_deepWM.vtk"
+python "%batchDir%check_output.py" sum "%out_dir%\ps_labels.nii.gz" 50000 51000
+python "%batchDir%check_output.py" sum "%out_dir%\ps_dist.nii.gz" 86500 87500
+python "%batchDir%check_output.py" exists "%out_dir%\ps_depth.nii.gz" "%out_dir%\ps_peaks.nii.gz"
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ps_WM.vtk" 7800 8600
+python "%batchDir%check_output.py" vertices "%batchDir%trekker_win.exe" "%out_dir%\ps_deepWM.vtk" 7100 7900
+echo --- Single surface, which has half of the sums ---
+python "%batchDir%check_output.py" runs "%batchDir%trekker_win.exe" prepSuper --inp_surface "%out_dir%\inputs\fs\surf\lh.white" --inp_ref_image "%out_dir%\inputs\fs\mri\orig.mgz" --inp_labels "%out_dir%\inputs\fs\label\lh.cortex.label" --out_labels "%out_dir%\ps_lh_labels.nii.gz" --out_dist "%out_dir%\ps_lh_dist.nii.gz"
+python "%batchDir%check_output.py" sum "%out_dir%\ps_lh_labels.nii.gz" 25000 25500
+python "%batchDir%check_output.py" sum "%out_dir%\ps_lh_dist.nii.gz" 43250 43750
+echo --- Errors ---
+python "%batchDir%check_output.py" message "No output specified" "%batchDir%trekker_win.exe" prepSuper "%out_dir%\inputs\fs"
+python "%batchDir%check_output.py" message "already exists" "%batchDir%trekker_win.exe" prepSuper "%out_dir%\inputs\fs" --out_dist "%out_dir%\ps_dist.nii.gz"
+python "%batchDir%check_output.py" message "Required file not found" "%batchDir%trekker_win.exe" prepSuper "%out_dir%\inputs" --out_labels "%out_dir%\ps_bad.nii.gz"
+python "%batchDir%check_output.py" message "does not match the surface mesh" "%batchDir%trekker_win.exe" prepSuper --inp_surface "%out_dir%\inputs\fs\surf\lh.white" --inp_ref_image "%out_dir%\inputs\fs\mri\orig.mgz" --inp_labels "%out_dir%\inputs\bad.label" --out_labels "%out_dir%\ps_bad.nii.gz"
+python "%batchDir%check_output.py" message "Reference image must be" "%batchDir%trekker_win.exe" prepSuper --inp_surface "%out_dir%\inputs\fs\surf\lh.white" --inp_ref_image "%out_dir%\ps_dist.nii.gz" --inp_labels "%out_dir%\inputs\fs\label\lh.cortex.label" --out_labels "%out_dir%\ps_bad.nii.gz"
+python "%batchDir%check_output.py" message "Requires either Freesurfer directory" "%batchDir%trekker_win.exe" prepSuper --inp_surface "%out_dir%\inputs\fs\surf\lh.white" --out_labels "%out_dir%\ps_bad.nii.gz"
+python "%batchDir%check_output.py" missing "%out_dir%\ps_bad.nii.gz"
 echo.
 
 echo "=========="

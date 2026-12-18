@@ -103,4 +103,38 @@ write("dMRI.bvec", "".join(" ".join("%.6f" % v[d] for v in bvecs) + "\n" for d i
 write_nifti("dMRI.nii.gz", [3, 3, 3, len(bvals)], "f", [s for s in signal for _ in range(27)])
 write_nifti("dMRI_mask.nii.gz", [3, 3, 3], "B", [1] * 27)
 
+
+# --- Freesurfer folder, where the white matter of each hemisphere is a ball with 14 mm radius ---
+def freesurfer_ball(side, cx, radius=14.0, rows=40, cols=80):
+    xyz = [(cx, 0.0, radius)]
+    for r in range(1, rows):
+        a = math.pi * r / rows
+        for c in range(cols):
+            b = 2 * math.pi * c / cols
+            xyz.append((cx + radius * math.sin(a) * math.cos(b), radius * math.sin(a) * math.sin(b), radius * math.cos(a)))
+    xyz.append((cx, 0.0, -radius))
+    ring  = lambda r, c: 1 + (r - 1) * cols + c % cols
+    faces = []
+    for c in range(cols):
+        faces.append((0, ring(1, c), ring(1, c + 1)))
+        faces.append((len(xyz) - 1, ring(rows - 1, c + 1), ring(rows - 1, c)))
+        for r in range(1, rows - 1):
+            faces.append((ring(r, c), ring(r + 1, c), ring(r + 1, c + 1)))
+            faces.append((ring(r, c), ring(r + 1, c + 1), ring(r, c + 1)))
+    write("fs/surf/%s.white" % side, b"\xff\xff\xfe" + b"created by make_test_inputs.py\n\n" + struct.pack(">2i", len(xyz), len(faces))
+          + b"".join(struct.pack(">3f", *p) for p in xyz) + b"".join(struct.pack(">3i", *t) for t in faces))
+    # Cortex excludes the part of the surface that faces the other hemisphere
+    cortex = [n for n, p in enumerate(xyz) if (abs(p[0]) > abs(cx) - 0.7 * radius)]
+    write("fs/label/%s.cortex.label" % side, "#!ascii label\n%d\n" % len(cortex) + "".join("%d  %.3f  %.3f  %.3f 0.0\n" % ((n,) + xyz[n]) for n in cortex))
+
+
+for folder in ("surf", "label", "mri"):
+    os.makedirs(os.path.join(out_dir, "fs", folder), exist_ok=True)
+freesurfer_ball("lh", -16.0)
+freesurfer_ball("rh", 16.0)
+mgh = struct.pack(">7ih", 1, 64, 64, 64, 1, 0, 0, 1) + struct.pack(">15f", 1, 1, 1, -1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+with gzip.open(os.path.join(out_dir, "fs", "mri", "orig.mgz"), "wb") as f:
+    f.write(mgh.ljust(284, b"\0") + bytes(64 ** 3))
+write("bad.label", "#!ascii label\n1\n1000000  0.0  0.0  0.0 0.0\n")
+
 print("Created the test inputs in %s" % out_dir)
