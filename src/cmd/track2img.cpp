@@ -65,7 +65,7 @@ void run_track2img()
         return;
     } else if (voxDim.empty()==false) {
         if ( (voxDim.size()!=1) && (voxDim.size()!=3) ) {
-            disp(MSG_ERROR,"Options for voxDim are: \n    (i) a single value that will be used for all dimensions\n   (ii) one value for each three dimensions seperated by space");
+            disp(MSG_ERROR,"Options for voxDim are: \n    (i) a single value that will be used for all dimensions\n   (ii) one value for each of the three dimensions separated by space");
             return;
         }
     }
@@ -404,7 +404,7 @@ void track2img(CLI::App* app)
 
     app->add_option("--bbox,-b", bbox, "Bounding box for the output image. \nOptions are: \n    (i) \"x_min x_max y_min y_max z_min z_max\" (an isotropic voxel dimension of 1 will be assumed.)\n   (ii) \"x_min x_max y_min y_max z_min z_max voxDim\" (an isotropic voxel dimension of voxDim will be assumed.)\n  (iii) \"x_min x_max y_min y_max z_min z_max xVoxDim yVoxDim zVoxDim\" ");
 
-    app->add_option("--voxDim", voxDim, "Voxel dimension of the output image. \nOptions are: \n    (i) a single value that will be used for all dimensions \n   (ii) one value for each three dimensions seperated space");
+    app->add_option("--voxDim", voxDim, "Voxel dimension of the output image. \nOptions are: \n    (i) a single value that will be used for all dimensions \n   (ii) one value for each of the three dimensions separated by space");
 
     mask_option = app->add_option("--mask,", mask_image, "Input mask image (.nii, .nii.gz)")
         ->check(CLI::ExistingFile);

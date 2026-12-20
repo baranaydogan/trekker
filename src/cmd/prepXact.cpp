@@ -222,11 +222,11 @@ void prepXact(CLI::App* app)
 
     app->description("creates XACT surfaces for whole-brain tractography (experimental)");
     
-    app->add_option("<Freesurfer_folder>", fsFolder, "Path to Freesurfer folder containing.")
+    app->add_option("<Freesurfer_folder>", fsFolder, "Path to Freesurfer folder")
         ->required()
         ->check(CLI::ExistingDirectory);
 
-    app->add_option("<Output_xact_file>", out_COMBINED, "xact output (.vtk). This single file will contains all surfaces combined.")
+    app->add_option("<Output_xact_file>", out_COMBINED, "xact output (.vtk). This single file contains all surfaces combined.")
         ->required()->type_name("FILE");
 
     app->add_option("--fslFirst",                   fslFirstFolder, "Use FSL First results for subcortical and brainstem surfaces")->check(CLI::ExistingDirectory);;

@@ -22,10 +22,10 @@ Purifibre computes a smoothed Track Orientation Density Image (TODI) to measure 
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck, .trk)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<output tractogram> TEXT REQUIRED`
-  Output tractogram (.vtk, .tck)
+  Output tractogram (.trx, .vtk, .tck)
 
 |
 

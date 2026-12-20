@@ -12,6 +12,8 @@
 #include <unistd.h>
 #endif
 
+using namespace NIBR;
+
 void displayHelp(const std::string& text) {
     if (isatty(fileno(stdout))) {
         #ifdef BUILD_FOR_WINDOWS

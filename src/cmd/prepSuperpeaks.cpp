@@ -1,4 +1,6 @@
 #include "cmd.h"
+#include <algorithm>
+#include <cmath>
 
 using namespace NIBR;
 
@@ -7,6 +9,7 @@ namespace CMDARGS_PREPSUPERPEAKS {
     std::string fsPath;
 
     std::string inp_surface;
+    std::string inp_pial;
     std::string inp_labels;
     std::string inp_ref_image;
     std::string template_image = "";
@@ -15,6 +18,7 @@ namespace CMDARGS_PREPSUPERPEAKS {
     std::string out_dist_image      = "";
     std::string out_depth_image     = "";
     std::string out_peaks_image     = "";
+    std::string out_bias_image      = "";
     std::string out_openWm_surf     = "";
     std::string out_openDeepWm_surf = "";
 
@@ -24,6 +28,8 @@ namespace CMDARGS_PREPSUPERPEAKS {
     float maxThicknessOfSuperficialWM   = 5;  // superficialWM will be at most this thick, e.g., 5 mm
     
     float voxDim = 0;
+
+    bool extendToGM = false;
 
     int numberOfThreads     =  0;
     std::string verbose     = "info";
@@ -37,7 +43,7 @@ void run_prepSuperpeaks()
 
     // Parse common options
     parseCommon(numberOfThreads,verbose);
-    if ( (out_label_image == "") && (out_dist_image == "") && (out_depth_image == "") && (out_peaks_image == "") && (out_openWm_surf == "") && (out_openDeepWm_surf == "")) {
+    if ( (out_label_image == "") && (out_dist_image == "") && (out_depth_image == "") && (out_peaks_image == "") && (out_bias_image == "") && (out_openWm_surf == "") && (out_openDeepWm_surf == "")) {
         NIBR::disp(MSG_ERROR,"No output specified");
         return;
     }
@@ -51,9 +57,26 @@ void run_prepSuperpeaks()
         NIBR::disp(MSG_WARN,"Using Freesurfer directory (ignoring other input files)");
     }
 
+    if (extendToGM && (out_label_image == "") && (out_peaks_image == "") && (out_bias_image == "")) {
+        NIBR::disp(MSG_ERROR,"--extendToGM requires at least one of --out_labels, --out_superpeaks or --out_superbias");
+        return;
+    }
+
+    if (extendToGM && (fsPath == "") && (inp_pial == "")) {
+        NIBR::disp(MSG_ERROR,"--extendToGM requires --inp_pial when Freesurfer directory is not provided");
+        return;
+    }
+
+    if (!extendToGM && (inp_pial != "")) {
+        NIBR::disp(MSG_WARN,"--inp_pial is only used with --extendToGM");
+    }
+
     if (fsPath != "") {
 
-        for (const std::string f : {"/mri/orig.mgz", "/surf/lh.white", "/surf/rh.white", "/label/lh.cortex.label", "/label/rh.cortex.label"}) {
+        std::vector<std::string> required = {"/mri/orig.mgz", "/surf/lh.white", "/surf/rh.white", "/label/lh.cortex.label", "/label/rh.cortex.label"};
+        if (extendToGM) required.insert(required.end(), {"/surf/lh.pial", "/surf/rh.pial"});
+
+        for (const auto& f : required) {
             if (!existsFile(fsPath + f)) {
                 NIBR::disp(MSG_ERROR,"Required file not found: %s", (fsPath + f).c_str());
                 return;
@@ -63,9 +86,9 @@ void run_prepSuperpeaks()
         inp_ref_image = fsPath + "/mri/orig.mgz";
     }
 
-    const std::vector<std::string> inputs = {inp_surface, inp_ref_image, inp_labels, template_image};
+    const std::vector<std::string> inputs = {inp_surface, inp_pial, inp_ref_image, inp_labels, template_image};
 
-    for (const auto& out : {out_label_image, out_dist_image, out_depth_image, out_peaks_image}) {
+    for (const auto& out : {out_label_image, out_dist_image, out_depth_image, out_peaks_image, out_bias_image}) {
         if ((out != "") && (!ensureIMG(out) || !parseForceOutput(out, force, inputs))) return;
     }
 
@@ -77,6 +100,9 @@ void run_prepSuperpeaks()
         NIBR::disp(MSG_ERROR,"Voxel dimension can't be negative");
         return;
     }
+
+    const bool needsBias  = (out_bias_image  != "");
+    const bool needsPeaks = (out_peaks_image != "") || needsBias;
 
     // The transform from Freesurfer's surface coordinates is only available in .mgz and .mgh images
     if ((getFileExtension(inp_ref_image) != "mgz") && (getFileExtension(inp_ref_image) != "mgh")) {
@@ -98,6 +124,7 @@ void run_prepSuperpeaks()
     NIBR::Image<float>  out_dist_left;
     NIBR::Image<float>  out_depth_left;
     NIBR::Image<float>  out_peaks_left;
+    NIBR::Image<float>  out_bias_left;
     NIBR::Surface       out_openWmSurface_left;
     NIBR::Surface       out_openDeepWmSurface_left;
 
@@ -105,6 +132,7 @@ void run_prepSuperpeaks()
     NIBR::Image<float>  out_dist_right;
     NIBR::Image<float>  out_depth_right;
     NIBR::Image<float>  out_peaks_right;
+    NIBR::Image<float>  out_bias_right;
     NIBR::Surface       out_openWmSurface_right;
     NIBR::Surface       out_openDeepWmSurface_right;
 
@@ -115,6 +143,12 @@ void run_prepSuperpeaks()
         // Check surface mesh
         if (NIBR::getFileExtension(inp_surface) != "white") {
             NIBR::disp(MSG_ERROR,"This function only works with .white files");
+            return false;
+        }
+
+        // Check pial surface
+        if (extendToGM && (NIBR::getFileExtension(inp_pial) != "pial")) {
+            NIBR::disp(MSG_ERROR,"--extendToGM only works with .pial files");
             return false;
         }
 
@@ -172,19 +206,53 @@ void run_prepSuperpeaks()
                 maxThicknessOfSuperficialWM); // superficialWM will be at most this thick, e.g., 5 mm 
         }
 
-        closedWmSurf.clearField(closedWmSurfLabels);
-        if (!success) return false;
+        // Superbias is 1 on this surface, which has only the parts with cortex
+        NIBR::Surface cortexSurf;
+        if (success && needsPeaks) NIBR::selectVertices(&cortexSurf, &closedWmSurf, &closedWmSurfLabels);
 
-        if (out_peaks_image != "") {
+        if (!success) {
+            closedWmSurf.clearField(closedWmSurfLabels);
+            return false;
+        }
+
+        NIBR::Image<int8_t>& label = (side == left) ? out_label_left : out_label_right;
+        NIBR::Image<float>&  peaks = (side == left) ? out_peaks_left : out_peaks_right;
+        NIBR::Image<float>&  bias  = (side == left) ? out_bias_left  : out_bias_right;
+
+        if (needsPeaks) {
             NIBR::Image<double> solution;
             if (side == left) {
                 NIBR::disp(MSG_DETAIL,"Computing left superpeaks");
-                success = NIBR::superpeaks(out_label_left,  solution, out_peaks_left);
+                success = NIBR::superpeaks(out_label_left,  solution, out_peaks_left,  &cortexSurf);
             } else {
                 NIBR::disp(MSG_DETAIL,"Computing right superpeaks");
-                success = NIBR::superpeaks(out_label_right, solution, out_peaks_right);
+                success = NIBR::superpeaks(out_label_right, solution, out_peaks_right, &cortexSurf);
+            }
+
+            // Solution goes from 1 at the cortex to 0 at deep white matter. Bias is NAN outside superficial white matter.
+            if (success && needsBias) {
+                bias.createFromTemplate(solution, true);
+                for (int64_t n = 0; n < bias.numel; n++) {
+                    bias.data[n] = (label.data[n] > WM_DEEP) ? static_cast<float>(std::clamp(solution.data[n], 0.0, 1.0)) : NAN;
+                }
             }
         }
+
+        // Continue through gray matter, where bias is 1
+        if (success && extendToGM) {
+            NIBR::disp(MSG_DETAIL,"Reading pial surface mesh");
+            NIBR::Surface pialSurf;
+            success = readSurface(pialSurf,inp_pial);
+            if (success) {
+                pialSurf.convertFreesurferSurface2RASmm(inp_ref_image);
+                success = NIBR::extendSuperpeaksToGM(label, needsPeaks ? &peaks : NULL, closedWmSurf, pialSurf, closedWmSurfLabels);
+            }
+            for (int64_t n = 0; success && needsBias && (n < bias.numel); n++) {
+                if (label.data[n] == WM_CORTICAL_GM) bias.data[n] = 1.0f;
+            }
+        }
+
+        closedWmSurf.clearField(closedWmSurfLabels);
 
         return success;
 
@@ -196,11 +264,13 @@ void run_prepSuperpeaks()
     if (bothSides) {
 
         inp_surface     = fsPath + "/surf/lh.white";
+        inp_pial        = fsPath + "/surf/lh.pial";
         inp_labels      = fsPath + "/label/lh.cortex.label";
         NIBR::disp(MSG_INFO,"Processing left side");
         if (!process(left)) return;
 
         inp_surface     = fsPath + "/surf/rh.white";
+        inp_pial        = fsPath + "/surf/rh.pial";
         inp_labels      = fsPath + "/label/rh.cortex.label";
         NIBR::disp(MSG_INFO,"Processing right side");
         if (!process(right)) return;
@@ -209,15 +279,44 @@ void run_prepSuperpeaks()
         if (!process(left)) return;
     }
 
+    // Gray matter of one side is not used where it overlaps with the other side. White matter of either side comes first, and then the left side.
+    if (bothSides && extendToGM) {
+
+        auto clearGM = [&](int64_t n, NIBR::Image<int8_t>& label, NIBR::Image<float>& peaks, NIBR::Image<float>& bias)->void {
+            label.data[n] = 0;
+            if (needsBias) bias.data[n] = NAN;
+            if (needsPeaks) {
+                int64_t i,j,k;
+                label.ind2sub(n,i,j,k);
+                for (int d = 0; d < 3; d++) *peaks.at(i,j,k,d) = 0.0f;
+            }
+        };
+
+        for (int64_t n = 0; n < out_label_left.numel; n++) {
+            if ((out_label_left.data[n] == 0) || (out_label_right.data[n] == 0)) continue;
+            if (out_label_right.data[n] == WM_CORTICAL_GM) {
+                clearGM(n, out_label_right, out_peaks_right, out_bias_right);
+            } else if (out_label_left.data[n] == WM_CORTICAL_GM) {
+                clearGM(n, out_label_left, out_peaks_left, out_bias_left);
+            }
+        }
+    }
+
     // Write output images
     NIBR::Image<int8_t>& out_label  = out_label_left;
     NIBR::Image<float>&  out_dist   = out_dist_left;
     NIBR::Image<float>&  out_depth  = out_depth_left;
 
+    NIBR::Image<float>&  out_bias   = out_bias_left;
+
     for (int64_t n = 0; bothSides && (n < out_label_left.numel); n++) {
         out_dist.data[n]  = std::max(out_dist.data[n], out_dist_right.data[n]);
         out_depth.data[n] = std::max(out_depth.data[n],out_depth_right.data[n]);
         if (out_label.data[n] == 0) out_label.data[n] += out_label_right.data[n]; // Only if label is 0 then add these values otherwise assume the left side
+        if (needsBias) {
+            // fmax ignores NAN, so voxels that are superficial in both sides have the larger value
+            out_bias.data[n] = (out_label.data[n] > WM_DEEP) ? std::fmax(out_bias.data[n],out_bias_right.data[n]) : NAN;
+        }
     }
 
     if (out_label_image != "") out_label.write(out_label_image);
@@ -233,12 +332,13 @@ void run_prepSuperpeaks()
     
     // Write peaks
     NIBR::Image<float>&  out_peaks  = out_peaks_left;
-    if (out_peaks_image != "") {
-        for (int64_t n = 0; bothSides && (n < out_peaks.numel); n++) {
-            out_peaks.data[n] += out_peaks_right.data[n];
-        }
-        out_peaks.write(out_peaks_image);
+    for (int64_t n = 0; bothSides && (n < out_peaks.numel); n++) {
+        out_peaks.data[n] += out_peaks_right.data[n];
     }
+    if (out_peaks_image != "") out_peaks.write(out_peaks_image);
+
+    // Write bias
+    if (out_bias_image != "") out_bias.write(out_bias_image);
 
     return;
 
@@ -261,6 +361,9 @@ void prepSuperpeaks(CLI::App* app)
     app->add_option("--inp_surface", inp_surface, "If Freesurfer directory can't be provided, define Freesurfer white matter surface, e.g., /surf/lh.white")
         ->check(CLI::ExistingFile);
     
+    app->add_option("--inp_pial", inp_pial, "If Freesurfer directory can't be provided, define Freesurfer pial surface for --extendToGM, e.g., /surf/lh.pial")
+        ->check(CLI::ExistingFile);
+
     app->add_option("--inp_ref_image", inp_ref_image, "If Freesurfer directory can't be provided, define Freesurfer reference image for space conversion, e.g., /mri/orig.mgz")
         ->check(CLI::ExistingFile);
 
@@ -271,13 +374,16 @@ void prepSuperpeaks(CLI::App* app)
     app->add_option("--out_dist",               out_dist_image,      "Output white matter distance (.nii, .nii.gz)");
     app->add_option("--out_depth",              out_depth_image,     "Output white matter depth (.nii, .nii.gz)");
     app->add_option("--out_superpeaks",         out_peaks_image,     "Output superpeaks (.nii, .nii.gz)");
+    app->add_option("--out_superbias",          out_bias_image,      "Output superbias (.nii, .nii.gz). It goes from 1 at the cortex to 0 at deep white matter, and it is NaN outside superficial white matter. With --extendToGM, it is 1 in cortical gray matter.");
     app->add_option("--out_WM_surf",            out_openWm_surf,     "Output white matter surface with removed middle sagittal portion (.vtk)");
     app->add_option("--out_deepWM_surf",        out_openDeepWm_surf, "Output deep white matter surface with removed middle sagittal portion (.vtk)");
 
     app->add_option("--sulcalDepth", sulcalDepth, "determines WM_SULCAL_FUNDUS. Default: 5 mm");
     app->add_option("--wallDepth",   wallDepth,   "determines WM_SULCAL_WALL and WM_GYRAL_CROWN. Default: 1 mm");
     app->add_option("--minSup", minThicknessOfSuperficialWM, "superficial WM will be at least this thick. Default: 1 mm");
-    app->add_option("--maxSup", maxThicknessOfSuperficialWM, "superficial WM will be at most this thick. Default: 5 mm");
+    app->add_option("--maxSup", maxThicknessOfSuperficialWM, "determines how thick superficial WM can be. White matter is superficial where it is thinner than a round bundle with this radius. Default: 5 mm");
+
+    app->add_flag("--extendToGM", extendToGM, "Continues superpeaks through cortical gray matter, along the straight lines between the matching points of Freesurfer's white matter and pial surfaces. There, superbias is 1 and the label is 7.");
 
     app->add_option("--template,-t", template_image, "Input template image (.nii/.nii.gz). Default: Freesurfer reference image, or /mri/orig.mgz if Freesurfer directory is defined.")
         ->check(CLI::ExistingFile);

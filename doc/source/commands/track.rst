@@ -31,7 +31,7 @@ fiber tracker
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-o, --output FILE REQUIRED</td>
-           <td style="padding: 8px;">Output tractogram (.vtk, .tck).</td>
+           <td style="padding: 8px;">Output tractogram (.trx, .vtk, .tck).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--saveSeedIndexField</td>
@@ -42,10 +42,24 @@ fiber tracker
            <td style="padding: 8px;">Write ASCII output (.vtk only).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">-w, --writeStepSize FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">-w, --writeStepSize FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Because stepSize might be very small, it might not be desirable to save each step of propagation in the output. writeStepSize enables skipping of a number of steps before saving them. This parameter does not change the propagation algorithm; internally Trekker always walks with the specified --stepSize. Default: the distance between the output tracks is 0.5 x the smallest of the FOD voxel dimensions.</td>
        </tr>
    </table>
+
+|
+
+**Parameter images**
+
+Parameters that show FILE as an option can also be images (.nii, .nii.gz), which allows their values to change in space. If both a number and an image are given, e.g. ``--minDataSupport 0.05,support.nii.gz``, the number is used where the image is NaN, and outside of the image. If only an image is given, the default value is used there. Image values that do not work for tracking, e.g. a step size of 0, are replaced in the same way.
+
+The same parameters can also have two or three numbers when superpeaks are used, i.e., with ``--superpeaks`` and ``--superbias``. Parameter images are then not needed. For example:
+
+- ``--minDataSupport 0.001 0.01`` uses 0.001 at the cortex and 0.01 next to deep white matter. Values change linearly with the superbias between them. The default value is used elsewhere, i.e., where the superbias is NaN.
+- ``--minDataSupport 0.05 0.001 0.01`` is the same, but 0.05 is used elsewhere.
+- ``--minDataSupport 0.05 0.01 0.01`` uses 0.01 everywhere in superficial white matter, and 0.05 elsewhere.
+
+The values are independent for each parameter, e.g., step size does not change with ``--minRadiusOfCurvature``. Values of parameters that are integers are rounded.
 
 |
 
@@ -59,19 +73,19 @@ fiber tracker
            <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Description</th>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--stepSize FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">--stepSize FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Step size. Default=1/40 x the smallest of the FOD voxel dimensions.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--minRadiusOfCurvature FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">--minRadiusOfCurvature FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Minimum radius of curvature. Default=1/2 x the smallest of the FOD voxel dimensions.</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--minDataSupport FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">--minDataSupport FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Threshold for minimum data support. For PTT algorithm this is minimum FOD threshold. Default=0.05.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--dataSupportExponent FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">--dataSupportExponent FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Data support to the power dataSupportExponent is used for rejection sampling. Default=1.</td>
        </tr>
        <tr>
@@ -104,19 +118,19 @@ fiber tracker
            <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Description</th>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--maxEstInterval INT</td>
+           <td style="padding: 8px; font-weight: 500;">--maxEstInterval INT | FILE | INT,FILE</td>
            <td style="padding: 8px;">For random sampling, an estimate for the maximum posterior probability is needed. If set to n, this estimate is computed at every n^th step. Default=1.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--initMaxEstTrials INT</td>
+           <td style="padding: 8px; font-weight: 500;">--initMaxEstTrials INT | FILE | INT,FILE</td>
            <td style="padding: 8px;">Number of trials done for the estimation of maximum posterior probability during initialization. Default: is set adaptively based on previous trials.</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--propMaxEstTrials INT</td>
+           <td style="padding: 8px; font-weight: 500;">--propMaxEstTrials INT | FILE | INT,FILE</td>
            <td style="padding: 8px;">Number of trials done for the estimation of maximum posterior probability during propagation. Default: is set adaptively based on previous trials.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--maxSamplingPerStep INT</td>
+           <td style="padding: 8px; font-weight: 500;">--maxSamplingPerStep INT | FILE | INT,FILE</td>
            <td style="padding: 8px;">Maximum number of random sampling to select an acceptable candidate for propagation. Tracking stops if a suitable candidate cannot be found after this many attempts. Default: 1000.</td>
        </tr>
        <tr>
@@ -145,19 +159,19 @@ fiber tracker
            <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Description</th>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--probeLength FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">--probeLength FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Length of the probe. Default=1/4 x the smallest of the FOD voxel dimensions.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--probeRadius FLOAT</td>
+           <td style="padding: 8px; font-weight: 500;">--probeRadius FLOAT | FILE | FLOAT,FILE</td>
            <td style="padding: 8px;">Radius of the probe. Default=0.</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--probeCount INT</td>
+           <td style="padding: 8px; font-weight: 500;">--probeCount INT | FILE | INT,FILE</td>
            <td style="padding: 8px;">probeCount determines the number of parallel lines used to model the cylinder. Default: 1 if probeRadius=0, 4 if probeRadius≠0.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--probeQuality INT</td>
+           <td style="padding: 8px; font-weight: 500;">--probeQuality INT | FILE | INT,FILE</td>
            <td style="padding: 8px;">This parameter sets the number of segments to split the cylinder along the length of the probe. Default=4.</td>
        </tr>
        <tr>
@@ -265,7 +279,7 @@ fiber tracker
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">--stopAtMax</td>
-           <td style="padding: 8px;">If used, propagation stops when maxLength is reached. By default, streamlines are discarded when propagation reaches maxLength.</td>
+           <td style="padding: 8px;">If used, propagation stops when maxlength is reached, and the streamline is written in the output. By default, streamlines that reach maxlength are discarded.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--inOrder</td>
@@ -290,6 +304,29 @@ fiber tracker
        <tr>
            <td style="padding: 8px; font-weight: 500;">--xact_abnormality_deadend</td>
            <td style="padding: 8px;">Streamlines are truncated before they exit abnormality regions (abn).</td>
+       </tr>
+   </table>
+
+|
+
+**Superficial fiber tracking options (experimental)**
+
+The two options must be used together. Both images can be created with the :doc:`prepSuperpeaks` command. Superpeaks are used only where the superbias is not NaN. Elsewhere, e.g., in deep white matter, tracking works as usual. See *Parameter images* above for how to change the tracking parameters in superficial white matter.
+
+.. raw:: html
+
+   <table style="width: 100%; border-collapse: collapse;">
+       <tr style="background-color: #f2f2f2;">
+           <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Option</th>
+           <th style="padding: 8px; border-bottom: 1px solid #000; border-top: 1px solid #000;">Description</th>
+       </tr>
+       <tr>
+           <td style="padding: 8px; font-weight: 500;">--superpeaks FILE</td>
+           <td style="padding: 8px;">Superpeaks image for superficial fiber tracking, e.g., created with prepSuperpeaks (.nii, .nii.gz). Only the directions of the peaks are used, not their lengths. Requires --superbias.</td>
+       </tr>
+       <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px; font-weight: 500;">--superbias FILE</td>
+           <td style="padding: 8px;">Superbias image with values between 0 and 1 (.nii, .nii.gz). It sets how much the superpeaks are used at each voxel. 0: only the FOD is used, 1: only the superpeaks are used. Superpeaks are not used where it is NaN. Parameters that can be images can also have two values, which are used where superbias is 1 (at the cortex) and 0 (next to deep white matter), and change linearly between them, e.g., --minDataSupport 0.001 0.01. If there are three values, the first one is used where superbias is NaN.</td>
        </tr>
    </table>
 

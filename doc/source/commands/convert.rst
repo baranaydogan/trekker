@@ -1,9 +1,9 @@
 convert
 =======
 
-converts tractogram and surface mesh file formats
+converts tractogram, surface mesh and image file formats
 
-The input can be a tractogram or a surface mesh, which is detected automatically. Only the mesh is converted for surfaces. Fields of the input surface are not written to the output.
+The input can be a tractogram, a surface mesh or an image, which is detected automatically. Only the mesh is converted for surfaces. Fields of the input surface are not written to the output. The datatype and the values do not change for images. The exceptions are integer images with a scaling factor, which are written as FLOAT32. Options are not used for images.
 
 |
 
@@ -18,10 +18,10 @@ The input can be a tractogram or a surface mesh, which is detected automatically
 **Positionals**
 
 - `<input> TEXT:FILE REQUIRED`
-  Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  Input tractogram (.trx, .vtk, .tck, .trk), surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm), or image (.nii, .nii.gz, .mgh, .mgz)
 
 - `<output> TEXT REQUIRED`
-  Output tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii)
+  Output tractogram (.trx, .vtk, .tck, .trk), surface mesh (.vtk, .gii), or image (.nii, .nii.gz, .mgh, .mgz)
 
 |
 

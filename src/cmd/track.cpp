@@ -1,4 +1,5 @@
 #include "cmd.h"
+#include <functional>
 #include <fstream>
 #include <sstream>
 
@@ -35,32 +36,32 @@ using namespace NIBR;
 
 namespace CMDARGS_TRACK
 {
-    // Tracking options
+    // Tracking options. Those with the std::string type can be a number, an image, both, i.e. "number,image", or a list of two or three numbers
     std::string              alg                     = "";
     std::vector<std::string> fod;
     std::string              orderOfDirections       = "XYZ";
     bool                     dontDiscretizeFod       = false;
-    float                    stepSize                = 0;
-    float                    minRadiusOfCurvature    = 0;
-    float                    minDataSupport          = NAN;
-    float                    dataSupportExponent     = 1;
+    std::string              stepSize                = "0";
+    std::string              minRadiusOfCurvature    = "0";
+    std::string              minDataSupport          = "-1";
+    std::string              dataSupportExponent     = "1";
     int                      runTimeLimit            = 0;
     int                      idleTimeLimit           = 0;
 
     // Sampling options
-    int         maxEstInterval          = 0;
-    int         initMaxEstTrials        = 0;
-    int         propMaxEstTrials        = 0;
-    int         maxSamplingPerStep      = 0;
+    std::string maxEstInterval          = "0";
+    std::string initMaxEstTrials        = "0";
+    std::string propMaxEstTrials        = "0";
+    std::string maxSamplingPerStep      = "0";
     bool        useBestAtInit           = false;
     bool        useLegacySampling       = false;
     int         samplingQuality         = 0;
 
     // Probe options
-    float       probeLength             = 0;
-    float       probeRadius             = 0;
-    int         probeCount              = 0;
-    int         probeQuality            = 0;
+    std::string probeLength             = "0";
+    std::string probeRadius             = "0";
+    std::string probeCount              = "0";
+    std::string probeQuality            = "0";
     float       ignoreWeakLinks         = 0;
 
     // Pathway options
@@ -98,10 +99,13 @@ namespace CMDARGS_TRACK
     bool         seed_surf_useSurfNorm      = false;
     CLI::Option* seed_surf_dontSeedInside_option;
 
+    // Superpeaks options
+    std::string superpeaks_fname         = "";
+    std::string superbias_fname          = "";
 
     // Output options
     std::string out_fname;
-    float       writeStepSize       =  0;
+    std::string writeStepSize       = "0";
     bool        ascii               = false;
     bool        saveSeedIndexField  = false;
     
@@ -114,14 +118,173 @@ namespace CMDARGS_TRACK
 
 using namespace CMDARGS_TRACK;
 
+// Parameters that can change in space
+struct SpatialParam {
+    std::string                      name;
+    std::string&                     value;
+    std::string                      defaultValue;
+    float                            minVal;
+    bool                             zeroIsValid;
+    std::function<void(NIBR::Trekker&, const std::string&)> set;
+};
+
+static const std::vector<SpatialParam> spatialParams = {
+    {"stepSize",             stepSize,             stepSize,             0, false, [](NIBR::Trekker& t, const std::string& v){t.stepSize(v);}},
+    {"writeStepSize",        writeStepSize,        writeStepSize,        0, false, [](NIBR::Trekker& t, const std::string& v){t.writeStepSize(v);}},
+    {"minRadiusOfCurvature", minRadiusOfCurvature, minRadiusOfCurvature, 0, false, [](NIBR::Trekker& t, const std::string& v){t.minRadiusOfCurvature(v);}},
+    {"minDataSupport",       minDataSupport,       minDataSupport,       0, true,  [](NIBR::Trekker& t, const std::string& v){t.minDataSupport(v);}},
+    {"dataSupportExponent",  dataSupportExponent,  dataSupportExponent,  0, true,  [](NIBR::Trekker& t, const std::string& v){t.dataSupportExponent(v);}},
+    {"maxEstInterval",       maxEstInterval,       maxEstInterval,       1, false, [](NIBR::Trekker& t, const std::string& v){t.maxEstInterval(v);}},
+    {"initMaxEstTrials",     initMaxEstTrials,     initMaxEstTrials,     1, false, [](NIBR::Trekker& t, const std::string& v){t.initMaxEstTrials(v);}},
+    {"propMaxEstTrials",     propMaxEstTrials,     propMaxEstTrials,     1, false, [](NIBR::Trekker& t, const std::string& v){t.propMaxEstTrials(v);}},
+    {"maxSamplingPerStep",   maxSamplingPerStep,   maxSamplingPerStep,   1, false, [](NIBR::Trekker& t, const std::string& v){t.maxSamplingPerStep(v);}},
+    {"probeLength",          probeLength,          probeLength,          0, false, [](NIBR::Trekker& t, const std::string& v){t.probeLength(v);}},
+    {"probeRadius",          probeRadius,          probeRadius,          0, true,  [](NIBR::Trekker& t, const std::string& v){t.probeRadius(v);}},
+    {"probeCount",           probeCount,           probeCount,           1, false, [](NIBR::Trekker& t, const std::string& v){t.probeCount(v);}},
+    {"probeQuality",         probeQuality,         probeQuality,         2, false, [](NIBR::Trekker& t, const std::string& v){t.probeQuality(v);}}
+};
+
+// Returns the numbers if the parameter is a list of two or three numbers. Otherwise, returns an empty list.
+static std::vector<double> getSuperValues(const std::string& param)
+{
+    std::vector<double> out;
+    for (const auto& val : CLI::detail::split(param,',')) {
+        double d;
+        if (!CLI::detail::lexical_cast(val,d) || !std::isfinite(d)) return {};
+        out.push_back(d);
+    }
+    return (out.size() > 1) ? out : std::vector<double>();
+}
+
+// Parameters can have several numbers, e.g. --minDataSupport 0.001 0.01. These are joined with commas before the command line is parsed.
+// Otherwise, file names that come after a parameter, e.g. --stepSize 0.1 FOD.nii.gz, would also be used as its values.
+std::vector<std::string> joinTrackValues(const std::vector<std::string>& args)
+{
+    if ((args.size() < 2) || (args[1] != "track")) return args;
+
+    auto isNum = [](const std::string& val)->bool {
+        double d;
+        return CLI::detail::lexical_cast(val,d);
+    };
+
+    std::vector<std::string> out;
+
+    for (size_t n = 0; n < args.size(); n++) {
+
+        out.push_back(args[n]);
+
+        std::string first;
+        for (const auto& param : spatialParams) {
+            const std::string option = "--" + param.name;
+            if ( (args[n] == option) || ((args[n] == "-w") && (param.name == "writeStepSize")) ) {
+                if (n+1 < args.size()) {
+                    first = args[++n];
+                    out.push_back(first);
+                }
+                break;
+            }
+            if (args[n].rfind(option + "=",0) == 0) {
+                first = args[n].substr(option.size()+1);
+                break;
+            }
+        }
+
+        if (!first.empty() && isNum(first)) {
+            while ((n+1 < args.size()) && isNum(args[n+1])) out.back() += "," + args[++n];
+        }
+
+    }
+
+    return out;
+}
+
+// Returns the image part of a parameter that can be a number, an image, or "number,image"
+static std::string getParamImg(const std::string& param)
+{
+    if (!getSuperValues(param).empty()) return "";
+    auto comma = param.find(',');
+    if (comma != std::string::npos) return param.substr(comma+1);
+    return std::isnan(NIBR::isNumber(param)) ? param : "";
+}
+
+// Checks a parameter that can be a number, an image, "number,image", or a list of two or three numbers. Numbers are rewritten without an exponent, e.g. 1e-3 becomes 0.001, as expected by nibrary.
+static std::string checkImgParam(std::string& param, bool isInt)
+{
+    auto toNumber = [&](std::string& val)->bool {
+        double d;
+        int    i;
+        if (isInt) {
+            if (!CLI::detail::lexical_cast(val,i)) return false;
+            val = std::to_string(i);
+        } else {
+            if (!CLI::detail::lexical_cast(val,d) || !std::isfinite(d)) return false;
+            val = to_string_with_precision(d,12);
+        }
+        return true;
+    };
+
+    auto        comma = param.find(',');
+    std::string first = param.substr(0,comma);
+
+    if ((comma == std::string::npos) && toNumber(first)) {
+        param = first;
+        return "";
+    }
+
+    if (!getSuperValues(param).empty()) {
+        std::string joined;
+        auto vals = CLI::detail::split(param,',');
+        if (vals.size() > 3) return "At most three numbers can be used: " + param;
+        for (auto& val : vals) {
+            if (!toNumber(val)) return "Values must be integers: " + param;
+            joined += (joined.empty() ? "" : ",") + val;
+        }
+        param = joined;
+        return "";
+    }
+
+    std::string img = (comma == std::string::npos) ? param : param.substr(comma+1);
+
+    if ((comma != std::string::npos) && !toNumber(first)) return "The value before the comma is not " + std::string(isInt ? "an integer: " : "a number: ") + param;
+    if (img.find(',') != std::string::npos)               return "Only a single image can be used, and its name can't include a comma: " + param;
+    if (!existsFile(img))                                 return "Value is neither " + std::string(isInt ? "an integer" : "a number") + " nor an existing image: " + img;
+
+    if (comma != std::string::npos) param = first + "," + img;
+
+    return "";
+}
+
 void run_track()
 {
 
     parseCommon(numberOfThreads,verbose);
 
-    std::vector<std::string> inp_files = {xact_fname, seed_surf_fieldDensity};
+    std::vector<std::string> inp_files = {xact_fname, seed_surf_fieldDensity, superpeaks_fname, superbias_fname};
     for (const auto& list : {fod, pathway, seedInp, seed_surf_faceDensity, seed_surf_vertDensity}) inp_files.insert(inp_files.end(), list.begin(), list.end());
     for (const auto& list : discardSeedInp) inp_files.insert(inp_files.end(), list.begin(), list.end());
+
+    for (const auto& param : spatialParams) {
+        std::string img = getParamImg(param.value);
+        if (img != "") inp_files.push_back(img);
+    }
+
+    // Parameters with two or three values. The last two are at the cortex and next to deep white matter.
+    for (const auto& param : spatialParams) {
+        const auto vals = getSuperValues(param.value);
+        if (vals.empty()) continue;
+
+        if (superbias_fname == "") {
+            disp(MSG_ERROR, "Several values for --%s require --superpeaks and --superbias", param.name.c_str());
+            return;
+        }
+
+        for (size_t n = vals.size()-2; n < vals.size(); n++) {
+            if ((vals[n] < param.minVal) || ((vals[n] == 0) && !param.zeroIsValid)) {
+                disp(MSG_ERROR, "Value of --%s is too small: %g", param.name.c_str(), vals[n]);
+                return;
+            }
+        }
+    }
 
     if (!parseForceOutput(out_fname,force,inp_files)) return;
 
@@ -135,13 +298,13 @@ void run_track()
 
     // =======================
     // TREKKER
-    NIBR::Trekker* trekker;
+    std::unique_ptr<NIBR::Trekker> trekker;
     // =======================
 
     // =======================
     // ALGORITHM
     if ((alg == "") || (alg == "ptt")) {
-        trekker = new NIBR::Trekker(alg);
+        trekker = std::make_unique<NIBR::Trekker>(alg);
         trekker->numberOfThreads(numberOfThreads);
         trekker->runTimeLimit(runTimeLimit*60);
         trekker->idleTimeLimit(idleTimeLimit*60);
@@ -170,26 +333,24 @@ void run_track()
     trekker->orderOfDirections(orderOfDirections);
     trekker->fodDiscretization(!dontDiscretizeFod);
 
-    trekker->stepSize(stepSize);
-    trekker->minRadiusOfCurvature(minRadiusOfCurvature);
-    trekker->minDataSupport(minDataSupport);
-    trekker->dataSupportExponent(dataSupportExponent);
+    for (const auto& param : spatialParams) {
+        const auto vals = getSuperValues(param.value);
+        if (vals.empty()) {
+            param.set(*trekker, param.value);
+        } else {
+            param.set(*trekker, (vals.size() == 3) ? param.value.substr(0,param.value.find(',')) : param.defaultValue);
+            if (!trekker->superParam(param.name, vals[vals.size()-2], vals[vals.size()-1])) return;
+        }
+    }
 
-    trekker->maxEstInterval(maxEstInterval);
-    trekker->initMaxEstTrials(initMaxEstTrials);
-    trekker->propMaxEstTrials(propMaxEstTrials);
-    trekker->maxSamplingPerStep(maxSamplingPerStep);
     trekker->useBestAtInit(useBestAtInit);
     trekker->useLegacySampling(useLegacySampling);
     trekker->samplingQuality(samplingQuality);
 
-    trekker->probeLength(probeLength);
-    trekker->probeRadius(probeRadius);
-    trekker->probeCount(probeCount);
-    trekker->probeQuality(probeQuality);
     trekker->ignoreWeakLinks(ignoreWeakLinks);
 
-    trekker->writeStepSize(writeStepSize);
+    trekker->superpeaks(superpeaks_fname);
+    trekker->superbias(superbias_fname);
     // =======================
 
     // =======================
@@ -380,16 +541,37 @@ void run_track()
         json_file << "    \"fod\": \""                  << (fod.empty() ? "" : fod[0]) << "\",\n";
         json_file << "    \"fodDiscretization\": \""    << (TRACKER::getParamsPTT().fodDiscretization ? "ON" : "OFF") << "\",\n";
 
+        // Parameters with two or three values are written as "ordinary value,value at the cortex,value next to deep white matter"
+        auto getSuperText = [&](const std::string& pstr)->std::string {
+            for (const auto& param : spatialParams) {
+                const auto vals = getSuperValues(param.value);
+                if (!vals.empty() && (pstr.find("\"" + param.name + "\"") != std::string::npos)) {
+                    std::ostringstream text;
+                    text << "," << vals[vals.size()-2] << "," << vals[vals.size()-1];
+                    return text.str();
+                }
+            }
+            return "";
+        };
+
         auto writeParamF = [&](std::string pstr, Image<float>* img, float pval, int precision) {
-            json_file << pstr << to_string_with_precision(pval,precision);
-            if (img != NULL)
-                json_file << "," << img->filePath;
+            const std::string super = getSuperText(pstr);
+            if (super != "")
+                json_file << pstr << "\"" << to_string_with_precision(pval,precision) << super << "\"";
+            else if (img != NULL)
+                json_file << pstr << "\"" << to_string_with_precision(pval,precision) << "," << img->filePath << "\"";
+            else
+                json_file << pstr << to_string_with_precision(pval,precision);
         };
 
         auto writeParamI = [&](std::string pstr, Image<int>* img, float pval) {
-            json_file << pstr << pval;
-            if (img != NULL)
-                json_file << "," << img->filePath;
+            const std::string super = getSuperText(pstr);
+            if (super != "")
+                json_file << pstr << "\"" << pval << super << "\"";
+            else if (img != NULL)
+                json_file << pstr << "\"" << pval << "," << img->filePath << "\"";
+            else
+                json_file << pstr << pval;
         };
 
         auto writeOnOff = [&](std::string pstr, bool pval) {
@@ -537,7 +719,7 @@ void run_track()
     }
     // ======================
 
-    delete trekker;
+    trekker.reset();
 
     disp(MSG_INFO,"Done.");
     return;
@@ -577,7 +759,7 @@ void track(CLI::App *app)
         "\n       \033[1m 3.\033[0m If an image is provided followed by \'label\', as in \'-s img.nii label\', then it is considered as a mask that is created by thresholding values above zero. And during filtering, nearest neighbor interpolation is used."
         "\n       \033[1m 4.\033[0m If an image is provided followed by \'pvf\', as in \'-s img.nii pvf\', then it is considered to provide partial volume fraction. A value above zero is considered inside, and during filtering, linear interpolation is used."
         "\n       \033[1m 5.\033[0m If an image is provided followed by \'label\' and an integer, as in \'-s img.nii label 1023\', then the provided integer value is considered as a label and a label image is created only using that value. And during filtering, nearest neighbor interpolation is used."
-        "\n       \033[1m 6.\033[0m If an image is provided followed by \'pvf\' and an integer, as in \'-s img.nii label 0\', then it is considered that the input image is 4 dimensional, where the 4th dimension contains partial volume fractions, and the provided integer indicates the volume to use for filtering. A value above zero is considered inside, and during filtering, linear interpolation is used."
+        "\n       \033[1m 6.\033[0m If an image is provided followed by \'pvf\' and an integer, as in \'-s img.nii pvf 0\', then it is considered that the input image is 4 dimensional, where the 4th dimension contains partial volume fractions, and the provided integer indicates the volume to use for filtering. A value above zero is considered inside, and during filtering, linear interpolation is used."
         "\n  \033[1m \u2022 Surface files (.vtk, .gii): \033[0m "
         "\n       \033[1m 1.\033[0m Surfaces can be provided only as they are, as in \'-s surf.vtk\'."
         "\n       \033[1m 2.\033[0m If the surface is followed by x,y,z,r notation, as in \'-s surf.vtk 1.2,2.4,33.2,4\', then a disc centered at x,y,z with radius r is extracted and used for the rule."
@@ -587,6 +769,8 @@ void track(CLI::App *app)
         "\n       \033[1m Note 2:\033[0m For fast filtering, Trekker first discretizes the surface meshes onto images. The default discretization resolution is 1, which can be changed by proving a scalar number after the surface file is defined, as in \'-s surf.vtk 0.4 label,3\', where 0.4 will be used to discretize the surface."
         "\n       \033[1m Note 3:\033[0m If the surface is closed, it is possible exclude the interior region, and only apply the rules based on the surface mesh (boundary). This can be done by adding \'2D\' after the file name, as in \'-s surf.vtk 2D label,3\'"
         "\n       \033[1m Note 4:\033[0m It is possible change the place of the surface options, e.g. \'-s surf.vtk label,3 0.5 2D\' is same as \'-s surf.vtk 0.5 label,3 2D\'"
+        "\n\n\033[1mPARAMETER IMAGES\033[0m:"
+        "\n\nParameters that show FILE as an option can also be images (.nii, .nii.gz), which allows their values to change in space. If both a number and an image are given, e.g. \"--minDataSupport 0.05,support.nii.gz\", the number is used where the image is NaN, and outside of the image. If only an image is given, the default value is used there. Image values that do not work for tracking, e.g. a step size of 0, are replaced in the same way."
         "\n\n\033[1mREFERENCES\033[0m:"
         "\n\n[Aydogan2021] Aydogan D.B., Shi Y., “Parallel transport tractography”, in IEEE Transactions on Medical Imaging, vol. 40, no. 2, pp. 635-647, Feb. 2021, doi: 10.1109/TMI.2020.3034038."
         "\n\n[Aydogan2019] Aydogan D.B., Shi Y., “A novel fiber tracking algorithm using parallel transport frames”, Proceedings of the 27th Annual Meeting of the International Society of Magnetic Resonance in Medicine (ISMRM) 2019.";
@@ -596,6 +780,10 @@ void track(CLI::App *app)
 
     app->description("fiber tracker");
 
+    // Parameters that can also be images
+    const CLI::Validator imgParam   ([](std::string& param){return checkImgParam(param,false);},"");
+    const CLI::Validator imgParamInt([](std::string& param){return checkImgParam(param,true); },"");
+
     // General options
     auto general = app->add_option_group(center_text("GENERAL OPTIONS",45));
     
@@ -603,7 +791,7 @@ void track(CLI::App *app)
     general->add_option ("--output,-o",               out_fname,             "Output tractogram (.trx, .vtk, .tck)")->required()->type_name("FILE");
     general->add_flag   ("--saveSeedIndexField",      saveSeedIndexField,    "Save seed indices as tractogram field. Available only for binary vtk output.");
     general->add_flag   ("--ascii,-a",                ascii,                 "Write ASCII output (.vtk only)");
-    general->add_option ("--writeStepSize,-w",        writeStepSize,         "Because stepSize might be very small, it might not be desirable to save each step of propagation in the output. writeStepSize enables skipping of a number of steps before saving them. This parameter does not change the propagation algorithm, internally Trekker always walks with the specified --stepSize. --writeStepSize by Default: is set, so that the distance between the output tracks is 0.5 x the smallest of the FOD voxel dimensions.");
+    general->add_option ("--writeStepSize,-w",        writeStepSize,         "Because stepSize might be very small, it might not be desirable to save each step of propagation in the output. writeStepSize enables skipping of a number of steps before saving them. This parameter does not change the propagation algorithm, internally Trekker always walks with the specified --stepSize. Default: the distance between the output tracks is 0.5 x the smallest of the FOD voxel dimensions.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
     general->add_option("--numberOfThreads, -n",      numberOfThreads,       "Number of threads.");
     general->add_option("--verbose, -v",              verbose,               "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     general->add_flag("--force, -f",                  force,                 "Force overwriting of existing file");
@@ -615,12 +803,12 @@ void track(CLI::App *app)
     // Algorithm options
     auto algorithm = tracking->add_option_group("ALGORITHM PARAMETERS");
     // algorithm->add_option ("--algorithm",              alg,                    "Fiber tracking algorithm. Default=ptt");
-    algorithm->add_option ("--stepSize",               stepSize,               "Step size. Default=1/40 x the smallest of the FOD voxel dimensions.");
-    algorithm->add_option ("--minRadiusOfCurvature",   minRadiusOfCurvature,   "Minimum radius of curvature. Default=1/2 x the smallest of the FOD voxel dimensions.");
-    algorithm->add_option ("--minDataSupport",         minDataSupport,         "Threshold for minimum data support. For PTT algorithm this is minimum FOD threshold. Default=0.05.");
-    algorithm->add_option ("--dataSupportExponent",    dataSupportExponent,    "Data support to the power dataSupportExponent is used for rejection sampling. Default=1.");
+    algorithm->add_option ("--stepSize",               stepSize,               "Step size. Default=1/40 x the smallest of the FOD voxel dimensions.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
+    algorithm->add_option ("--minRadiusOfCurvature",   minRadiusOfCurvature,   "Minimum radius of curvature. Default=1/2 x the smallest of the FOD voxel dimensions.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
+    algorithm->add_option ("--minDataSupport",         minDataSupport,         "Threshold for minimum data support. For PTT algorithm this is minimum FOD threshold. Default=0.05.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
+    algorithm->add_option ("--dataSupportExponent",    dataSupportExponent,    "Data support to the power dataSupportExponent is used for rejection sampling. Default=1.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
     algorithm->add_option ("--orderOfDirections",      orderOfDirections,      "Switches direction of FOD. By default XYZ is assumed (no change). A lower case can be used to switch the direction, e.g., xYZ switches the sign of the first component. The order of components can be changed as well, e.g., yXz switches the sign of the second component while replacing it with the first, at the same time the sign of the last component is also changed.");
-    algorithm->add_flag   ("--dontDiscretizeFod",      dontDiscretizeFod,      "Turns of FOD discretization. For faster tracking, Trekker by default will discretize the FOD on a sphere (using 2076 points for symmetric functions and 1004 points for asymmetric functions).");
+    algorithm->add_flag   ("--dontDiscretizeFod",      dontDiscretizeFod,      "Turns off FOD discretization. For faster tracking, Trekker by default will discretize the FOD on a sphere (using 2076 points for symmetric functions and 1004 points for asymmetric functions).");
     algorithm->add_option ("--runTimeLimit",           runTimeLimit,           "Sets the maximum allowed duration in minutes for Trekker to continue tracking. Tracking stops when time limit is reached. When tracking stops due to time limit, all the streamlines that are computed so far are written to the disk.");
     algorithm->add_option ("--idleTimeLimit",          idleTimeLimit,          "Sets the maximum allowed duration in minutes from the computation of the last successful streamline, i.e., if no new streamlines were computed within this time, Trekker stops. Default=2.");
     
@@ -628,20 +816,20 @@ void track(CLI::App *app)
     
     // Sampling options
     auto sampling = tracking->add_option_group("SAMPLING PARAMETERS");
-    sampling->add_option ("--maxEstInterval",         maxEstInterval,         "For random sampling, an estimate for the maximum posterior probability is needed. If set to n, this estimate is computed at every n^th step. Default=1.");
-    sampling->add_option ("--initMaxEstTrials",       initMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during initialization. Default: is set adaptively based on previous trials.");
-    sampling->add_option ("--propMaxEstTrials",       propMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during propagation. Default: is set adaptively based on previous trials.");
-    sampling->add_option ("--maxSamplingPerStep",     maxSamplingPerStep,     "Maximum number of random sampling to select an acceptable candidate for propagation. Tracking stops if a suitable candidate cannot be found after this many attempts. Default: 1000.");
+    sampling->add_option ("--maxEstInterval",         maxEstInterval,         "For random sampling, an estimate for the maximum posterior probability is needed. If set to n, this estimate is computed at every n^th step. Default=1.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
+    sampling->add_option ("--initMaxEstTrials",       initMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during initialization. Default: is set adaptively based on previous trials.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
+    sampling->add_option ("--propMaxEstTrials",       propMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during propagation. Default: is set adaptively based on previous trials.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
+    sampling->add_option ("--maxSamplingPerStep",     maxSamplingPerStep,     "Maximum number of random sampling to select an acceptable candidate for propagation. Tracking stops if a suitable candidate cannot be found after this many attempts. Default: 1000.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
     sampling->add_flag   ("--useBestAtInit",          useBestAtInit,          "If used, during initialization, random sampling is skipped and the candidate that has the largest data support is used for propagation. Default: off.");
     sampling->add_flag   ("--useLegacySampling",      useLegacySampling,      "If used, during propagation, random sampling will be done using rejection sampling. Default: off.");
     sampling->add_option ("--samplingQuality",        samplingQuality,        "Integer value between 1 and 7 that controls the quality of sampling. Default=2.");
 
     // Probe options
     auto probe = tracking->add_option_group("PTT PROBE PARAMETERS");
-    probe->add_option ("--probeLength",            probeLength,            "Length of the probe. Default=1/4 x the smallest of the FOD voxel dimensions.");
-    probe->add_option ("--probeRadius",            probeRadius,            "Radius of the probe. Default=0.");
-    probe->add_option ("--probeCount",             probeCount,             "probeCount determines the number of parallel lines used to model the cylinder. Default: 1 if probeRadius=0, 4 if probeRadius≠0.");
-    probe->add_option ("--probeQuality",           probeQuality,           "This parameter sets the number of segments to split the cylinder along the length of the probe. Default=4.");
+    probe->add_option ("--probeLength",            probeLength,            "Length of the probe. Default=1/4 x the smallest of the FOD voxel dimensions.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
+    probe->add_option ("--probeRadius",            probeRadius,            "Radius of the probe. Default=0.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
+    probe->add_option ("--probeCount",             probeCount,             "probeCount determines the number of parallel lines used to model the cylinder. Default: 1 if probeRadius=0, 4 if probeRadius≠0.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
+    probe->add_option ("--probeQuality",           probeQuality,           "This parameter sets the number of segments to split the cylinder along the length of the probe. Default=4.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
     probe->add_option ("--ignoreWeakLinks",        ignoreWeakLinks,        "If the individual data support (FOD amplitude along the direction of the segment) for any of the points in the probe is lower than what is specified with this parameter, this candidate probe is ignored. Default: 0.");
 
     // Seeding options
@@ -651,7 +839,7 @@ void track(CLI::App *app)
     seeding->add_flag   ("--skipSeed",                              skipSeed,        "Does not output the points that are within seed region");
     // seeding->add_flag   ("--allowEdgeSeeds",                        allowEdgeSeeds,  "Allows seeding at the edges of pathway rules. Default: false");
     seedTrials_option  = seeding->add_option ("--seed_trials",      seedTrials,      "Sets the maximum number of attempts to generate streamline from the seed point. Default=1.");
-    seedCount_option   = seeding->add_option ("--seed_count",          seedCount,       "Number of seeds. Trekker tries to generate a single streamline from each seed. For that it makes maximum amount of \"trials\". If an acceptable streamline cannot be generated then it is skipped. If this happens, there will be less streamlines in the output tractogram than what is defined with \"count\".");
+    seedCount_option   = seeding->add_option ("--seed_count",          seedCount,       "Number of seeds. Trekker tries to generate a single streamline from each seed. For that it makes maximum amount of \"trials\". If an acceptable streamline cannot be generated then it is skipped. If this happens, there will be fewer streamlines in the output tractogram than what is defined with \"count\".");
     seedDensity_option = seeding->add_option ("--seed_density",        seedDensity,     "Density of seeds. If seed is an image, density is the number of seeds per mm^3. If seed is a surface mesh, density is the number of seeds per mm^2.");
     seeding->add_option("--seed_surf_faceDensity",      seed_surf_faceDensity,          "A text file containing density information for each face of the input seed surface.");
     seeding->add_option("--seed_surf_vertDensity",      seed_surf_vertDensity,          "A text file containing density information for each vertex of the input seed surface.");
@@ -663,14 +851,21 @@ void track(CLI::App *app)
     pathwayOpt->add_option ("--pathway, -p",                    pathway,                        "Pathway rules. (See below for details.)")->multi_option_policy(CLI::MultiOptionPolicy::TakeAll);
     pathwayOpt->add_option ("--minlength",                      minlength,                      "Minimum length of output streamlines. Default=0");
     pathwayOpt->add_option ("--maxlength",                      maxlength,                      "Maximum length of output streamlines. Default=infinite");
-    pathwayOpt->add_flag   ("--oneSided",                       oneSided,                       "If enabled tracking is done only towards the one direction. Default=OFF");
-    pathwayOpt->add_flag   ("--stopAtMax",                      stopAtMax,                      "If used, propagation stops when maxLength is reached. By default, streamlines are discarded when propagation reaches maxLength.");
-    pathwayOpt->add_flag   ("--inOrder",                        inOrder,                        "If enabled all pathway requirements are going to be satisfied in the order that they are input to Trekker-> All pathway options should be defined for pathway_A/pathway_B in order to use this option");
+    pathwayOpt->add_flag   ("--oneSided",                       oneSided,                       "If enabled tracking is done only towards one direction. Default=OFF");
+    pathwayOpt->add_flag   ("--stopAtMax",                      stopAtMax,                      "If used, propagation stops when maxlength is reached, and the streamline is written in the output. By default, streamlines that reach maxlength are discarded.");
+    pathwayOpt->add_flag   ("--inOrder",                        inOrder,                        "If enabled all pathway requirements are going to be satisfied in the order that they are input to Trekker. All pathway options should be defined for pathway_A/pathway_B in order to use this option");
     pathwayOpt->add_option ("--xact,-x",                        xact_fname,                     "Combined XACT surface mesh file created with prepXact (experimental).");
     pathwayOpt->add_flag   ("--xact_intracortical",             xact_intracortical,             "Performs tractography also within the intracortical regions defined in the XACT file (l_gm + r_gm + cer_gm).");
     pathwayOpt->add_flag   ("--xact_cranial",                   xact_cranial,                   "Performs tractography also within the cranial region defined in the XACT file (bg).");
     pathwayOpt->add_flag   ("--xact_subcortical_deadend",       xact_subcortical_deadend,       "Streamlines are truncated before they exit subcortical regions (l_sub + r_sub).");
     pathwayOpt->add_flag   ("--xact_abnormality_deadend",       xact_abnormality_deadend,       "Streamlines are truncated before they exit abnormality regions (abn).");
+
+    // Superpeaks options
+    auto super = app->add_option_group(center_text("SUPERFICIAL FIBER TRACKING OPTIONS",45));
+    auto superpeaks_option   = super->add_option ("--superpeaks",         superpeaks_fname,   "Superpeaks image for superficial fiber tracking, e.g., created with prepSuperpeaks (.nii, .nii.gz). Only the directions of the peaks are used, not their lengths. Requires --superbias.")->check(CLI::ExistingFile)->type_name("FILE");
+    auto superbias_option    = super->add_option ("--superbias",          superbias_fname,    "Superbias image with values between 0 and 1 (.nii, .nii.gz). It sets how much the superpeaks are used at each voxel. 0: only the FOD is used, 1: only the superpeaks are used. Superpeaks are not used where it is NaN. Parameters that can be images can also have two values, which are used where superbias is 1 (at the cortex) and 0 (next to deep white matter), and change linearly between them, e.g., --minDataSupport 0.001 0.01. If there are three values, the first one is used where superbias is NaN.")->check(CLI::ExistingFile)->type_name("FILE");
+    superpeaks_option->needs(superbias_option);
+    superbias_option->needs(superpeaks_option);
 
     app->callback(run_track);
     

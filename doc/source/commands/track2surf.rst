@@ -16,7 +16,7 @@ maps tractogram features on a surface
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<input surface mesh> TEXT:FILE REQUIRED`
   Input surface mesh (.vtk, .gii)

@@ -18,6 +18,13 @@ int main(int argc, char *argv[]) {
     
     argv = app.ensure_utf8(argv);
 
+    std::vector<std::string> args = joinTrackValues(std::vector<std::string>(argv, argv+argc));
+    std::vector<char*>       argPtrs;
+    for (auto& arg : args) argPtrs.push_back(&arg[0]);
+    argPtrs.push_back(NULL);
+    argc = int(args.size());
+    argv = argPtrs.data();
+
     app.footer("----------" + TREKKER_EXE_STRING + "---------\n© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi\n");
     // app.failure_message(CLI::FailureMessage::help);
 
@@ -28,6 +35,7 @@ int main(int argc, char *argv[]) {
     autoencoder_cmd(app.add_subcommand("autoencoder", ""));
 #endif
     convert(app.add_subcommand("convert", ""));
+    derivative_cmd(app.add_subcommand("derivative", ""));
     diff(app.add_subcommand("diff", ""));
     dMRI_cmd(app.add_subcommand("dMRI", ""));
     fieldExport(app.add_subcommand("fieldExport", ""));
@@ -35,7 +43,7 @@ int main(int argc, char *argv[]) {
     fieldRemove(app.add_subcommand("fieldRemove", ""));
     filter(app.add_subcommand("filter", ""));
     harp(app.add_subcommand("harp", ""));
-    img2track(app.add_subcommand("img2track", ""));
+    image_cmd(app.add_subcommand("image", ""));
     info(app.add_subcommand("info", ""));
     merge(app.add_subcommand("merge", ""));
     prepSuperpeaks(app.add_subcommand("prepSuperpeaks", ""));
@@ -55,6 +63,7 @@ int main(int argc, char *argv[]) {
         "autoencoder",
 #endif
         "convert",
+        "derivative",
         "diff",
         "dMRI",
         "fieldExport",
@@ -62,7 +71,7 @@ int main(int argc, char *argv[]) {
         "fieldRemove",
         "filter",
         "harp",
-        "img2track",
+        "image",
         "info", 
         "merge",
         "prepSuperpeaks",
@@ -120,13 +129,15 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    // Handle surface subcommands
-    if ((argc == 3) && (std::string(argv[1]) == "surface")) {
-        for (const CLI::App* sub : app.get_subcommand("surface")->get_subcommands([](const CLI::App*){return true;})) {
-            if (argv[2] == sub->get_name()) {
-                displayHelp(sub->help());
-                NIBR::TERMINATE();
-                return EXIT_SUCCESS;
+    // Handle derivative, image and surface subcommands
+    for (const std::string group : {"derivative", "image", "surface"}) {
+        if ((argc == 3) && (argv[1] == group)) {
+            for (const CLI::App* sub : app.get_subcommand(group)->get_subcommands([](const CLI::App*){return true;})) {
+                if (argv[2] == sub->get_name()) {
+                    displayHelp(sub->help());
+                    NIBR::TERMINATE();
+                    return EXIT_SUCCESS;
+                }
             }
         }
     }

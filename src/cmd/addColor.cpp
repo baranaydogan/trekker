@@ -67,11 +67,11 @@ void addColor(CLI::App* app)
 
     app->description("adds direction-encoded colors to streamlines (.vtk or .trx)");
 
-    app->add_option("<input_tractogram>", inp_fname, "Input tractogram (.vtk, .tck, .trk, .trx)")
+    app->add_option("<input_tractogram>", inp_fname, "Input tractogram (.trx, .vtk, .tck, .trk)")
         ->required()
         ->check(CLI::ExistingFile);
 
-    app->add_option("<output_tractogram>", out_fname, "Output tractogram (.vtk or .trx)")
+    app->add_option("<output_tractogram>", out_fname, "Output tractogram (.trx, .vtk)")
         ->required( );
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");

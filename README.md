@@ -24,15 +24,15 @@ For complete documentation, tutorials and examples, visit https://dmritrekker.gi
 
 Download the appropriate stand-alone executable for your operating system:
 
-*   **Linux:** :download: [linux_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/linux_binary.zip)
-*   **macOS:** :download: [macOS-universal_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/macOS-universal_binary.zip)
-*   **Windows:** :download: [windows_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/windows_binary.zip)
+*   **Linux:** :download: [linux_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0/linux_binary.zip)
+*   **macOS:** :download: [macOS-universal_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0/macOS-universal_binary.zip)
+*   **Windows:** :download: [windows_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0/windows_binary.zip)
 
 After downloading and extracting the archive, you can run the executable.
 
 **Testing:**
 
-- Download and extract the datasets and scripts we prepared for testing by clicking here, [tests.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/tests.zip).
+- Download and extract the datasets and scripts we prepared for testing by clicking here, [tests.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0/tests.zip).
 - Copy your executable into the ``testScripts`` folder.
 - Run the provided test script for your operating system.
 
@@ -115,9 +115,9 @@ cd trekker
 sh build_macOS.sh
 ```
 
-Note that trekker requires `llvm` and `libomp` in macOS. We have successfully tested `llvm` v18 to build nibrary; however, compilation with the more recent version, v19, fails. The provided build script installs `llvm@18` and `libomp` in the system. However, it does not permanently set environment variables for future use. The `build_mac.sh` script contains information about how to permanently set these environment variables if needed.
+Note that trekker requires `llvm` and `libomp` in macOS. We have successfully tested `llvm` v18 to build nibrary; however, compilation with the more recent version, v19, fails. The provided build script installs `llvm@18` and `libomp` in the system. However, it does not permanently set environment variables for future use. The `build_macOS.sh` script contains information about how to permanently set these environment variables if needed.
 
-Edit the `build_mac.sh` script to customize your installation.
+Edit the `build_macOS.sh` script to customize your installation.
 
 #
 #### Windows
@@ -146,6 +146,8 @@ You can test your executable using the test scripts and data provided under the 
     - For macOS: `sh test_macOS.sh`
     - For Windows: `call test_win.bat`
 
+Python 3 is needed for the checks. Number of passed and failed checks are shown at the end.
+
 **Note:** The same testing protocol is used under the `test` branch of this repository before sharing the stand-alone-executables.
 
 ### Examples
@@ -159,8 +161,8 @@ You can test your executable using the test scripts and data provided under the 
           --seed_count 100000 \
           --pathway discard_if_ends_inside WHITE_MATTER.nii.gz \
           --pathway discard_if_enters CSF.nii.gz \
-          --minLength 20 \
-          --maxLength 300 \
+          --minlength 20 \
+          --maxlength 300 \
           --output OUT_TRACK.vtk
 ```
 

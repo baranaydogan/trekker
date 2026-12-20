@@ -16,7 +16,7 @@ for %%a in ("%file%") do (
     echo %file% size: %%~za bytes
 )
 
-call "%~dp0trekker_win.exe" info "%file%"
+python "%~dp0check_output.py" finishes "%~dp0trekker_win.exe" info "%file%"
 
 @REM Check for errors from trekker_win.exe
 if %ERRORLEVEL% NEQ 0 (

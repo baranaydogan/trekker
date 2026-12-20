@@ -1,5 +1,7 @@
 #include "auxiliary.h"
 
+using namespace NIBR;
+
 // Function to center a string within a given width, filling with '=' characters
 std::string center_text(std::string input, std::size_t width) {
 
@@ -99,6 +101,23 @@ bool ensureIMG(std::string fname)
         return true;
 
     disp(MSG_ERROR,"Unsupported file format: %s (only nii/nii.gz are supported)", fname.c_str());
+    return false;
+}
+
+bool isImageFile(const std::string& fname)
+{
+    std::string ext = getFileExtension(fname);
+    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+
+    return (ext == "nii") || (ext == "nii.gz") || (ext == "mgh") || (ext == "mgz");
+}
+
+bool ensureIMGorMGH(std::string fname)
+{
+    if (isImageFile(fname))
+        return true;
+
+    disp(MSG_ERROR,"Unsupported file format: %s (only nii/nii.gz/mgh/mgz are supported)", fname.c_str());
     return false;
 }
 

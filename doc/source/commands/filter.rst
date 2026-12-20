@@ -16,7 +16,7 @@ filters tractograms
 **Positionals**
 
 - `<input tractogram> FILE REQUIRED`
-  Input tractogram (.vtk, .tck)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 |
 
@@ -37,7 +37,7 @@ filters tractograms
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-o,--output FILE REQUIRED</td>
-           <td style="padding: 8px;">Output tractogram (.vtk, .tck)</td>
+           <td style="padding: 8px;">Output tractogram (.trx, .vtk, .tck)</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-p, --pathway TEXT ...</td>
@@ -61,7 +61,7 @@ filters tractograms
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">--stopAtMax</td>
-           <td style="padding: 8px;">If set to "stop", when `maxLength` is reached, the propagation stops, and the streamline is written in the output. If set to "discard", the streamline is not written in the output. Default=discard.</td>
+           <td style="padding: 8px;">If used, propagation stops when maxlength is reached, and the streamline is written in the output. By default, streamlines that reach maxlength are discarded. Requires a seed.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--oneSided</td>
@@ -86,12 +86,28 @@ filters tractograms
            <td style="padding: 8px;">If enabled, all pathway requirements are going to be satisfied in the order that they are given. All pathway options should be defined for `pathway_A/pathway_B` in order to use this option.</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--maxOut INT</td>
-           <td style="padding: 8px;">Maximum number of output streamlines.</td>
+           <td style="padding: 8px; font-weight: 500;">-x, --xact TEXT</td>
+           <td style="padding: 8px;">Combined XACT surface mesh file created with prepXact (experimental). Can not be used together with <code>--seed</code>.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">-a, --ascii</td>
-           <td style="padding: 8px;">Write ASCII output (.vtk only).</td>
+           <td style="padding: 8px; font-weight: 500;">--xact_intracortical</td>
+           <td style="padding: 8px;">Performs tractography also within the intracortical regions defined in the XACT file (l_gm + r_gm + cer_gm).</td>
+       </tr>
+       <tr>
+           <td style="padding: 8px; font-weight: 500;">--xact_cranial</td>
+           <td style="padding: 8px;">Performs tractography also within the cranial region defined in the XACT file (bg).</td>
+       </tr>
+       <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px; font-weight: 500;">--xact_subcortical_deadend</td>
+           <td style="padding: 8px;">Streamlines are truncated before they exit subcortical regions (l_sub + r_sub).</td>
+       </tr>
+       <tr>
+           <td style="padding: 8px; font-weight: 500;">--xact_abnormality_deadend</td>
+           <td style="padding: 8px;">Streamlines are truncated before they exit abnormality regions (abn).</td>
+       </tr>
+       <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px; font-weight: 500;">--maxOut INT</td>
+           <td style="padding: 8px;">Maximum number of output streamlines.</td>
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">--saveDiscarded TEXT</td>

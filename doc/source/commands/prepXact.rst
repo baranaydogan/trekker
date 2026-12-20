@@ -24,10 +24,10 @@ For a detailed description of XACT and its usage, please refer to the `XACT guid
 **Positionals**
 
 - `<Freesurfer_folder> TEXT:DIR REQUIRED`
-  Path to Freesurfer aseg file
+  Path to Freesurfer folder
 
 - `<Output_xact_file> FILE REQUIRED`
-  xact output (.vtk). This single file will contains all surfaces combined.
+  xact output (.vtk). This single file contains all surfaces combined.
 
 |
 

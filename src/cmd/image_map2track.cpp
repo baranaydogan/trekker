@@ -2,7 +2,7 @@
 
 using namespace NIBR;
 
-namespace CMDARGS_IMAGE_MAP2TRACTOGRAM {
+namespace CMDARGS_IMAGE_MAP2TRACK {
     std::string inp_image;
     std::string inp_tractogram;
     std::string out_fname;
@@ -15,9 +15,9 @@ namespace CMDARGS_IMAGE_MAP2TRACTOGRAM {
     bool force              = false;
 }
 
-using namespace CMDARGS_IMAGE_MAP2TRACTOGRAM;
+using namespace CMDARGS_IMAGE_MAP2TRACK;
 
-void run_map2track()
+void run_image_map2track()
 {
 
     parseCommon(numberOfThreads,verbose);
@@ -184,7 +184,7 @@ void run_map2track()
 
 }
 
-void img2track(CLI::App* app)
+void image_map2track(CLI::App* app)
 {
 
     app->description("maps image values on a tractogram");
@@ -210,6 +210,6 @@ void img2track(CLI::App* app)
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     app->add_flag("--force, -f",             force,              "Force overwriting of existing file");
     
-    app->callback(run_map2track);
+    app->callback(run_image_map2track);
     
 }

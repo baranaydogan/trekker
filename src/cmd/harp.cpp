@@ -1,10 +1,12 @@
 #include "cmd.h"
 
+using namespace NIBR;
+
 namespace CMDARGS_HARP {
     std::string  inp_fname;
     std::string  xact_fname;
     std::string  out_labels         = "";
-    std::string  out_course_labels  = "";
+    std::string  out_coarse_labels  = "";
     std::string  out_counts         = "";
 
     int numberOfThreads     =  0;
@@ -46,13 +48,13 @@ using namespace CMDARGS_HARP;
 #define BS___BS             26
 #define NUM_PATHWAYS        27
 
-// We will assign each streamline to one of the 4 courseclasses based on the pathways it matches.
+// We will assign each streamline to one of the 4 coarse classes based on the pathways it matches.
 typedef enum {
     L1_implausible = 1,
     L1_plausible,
     L2_implausible,
     L2_plausible
-} Streamline_Class_Course;
+} Streamline_Class_Coarse;
 
 // We will assign each streamline to one of the 34 detailed classes based on the pathways it matches.
 // First 21 are L2 plausible classes, i.e. end-to-end connections. 
@@ -163,9 +165,9 @@ void run_harp()
 
     parseCommon(numberOfThreads,verbose);
     if (!parseForceOutput(out_labels,force,{inp_fname, xact_fname})) return;
-    bool writeCourseLabels = (out_course_labels != "");
+    bool writeCoarseLabels = (out_coarse_labels != "");
     bool writeCounts       = (out_counts != "");
-    if (writeCourseLabels && !parseForceOutput(out_course_labels,force,{inp_fname, xact_fname})) return;
+    if (writeCoarseLabels && !parseForceOutput(out_coarse_labels,force,{inp_fname, xact_fname})) return;
     if (writeCounts       && !parseForceOutput(out_counts,force,{inp_fname, xact_fname})) return;
 
     // Initialize tractogram
@@ -248,7 +250,7 @@ void run_harp()
     addCheckEntryRule(enters_BS,     BS,     "BS");
 
     // Streamline classes
-    std::vector<uint16_t> courseClass(tractogram.numberOfStreamlines);
+    std::vector<uint16_t> coarseClass(tractogram.numberOfStreamlines);
     std::vector<uint16_t> detailedClass(tractogram.numberOfStreamlines);
 
     // Helper function for printing progress
@@ -388,10 +390,10 @@ void run_harp()
                 }
 
                 if (isImplausible) {
-                    courseClass[batch_start_idx + task.no] = L1_implausible;
+                    coarseClass[batch_start_idx + task.no] = L1_implausible;
                     log_L1_implausible.fetch_add(1);
                 } else {
-                    courseClass[batch_start_idx + task.no] = L1_plausible;
+                    coarseClass[batch_start_idx + task.no] = L1_plausible;
                     log_L1_plausible.fetch_add(1);
                 }
 
@@ -443,10 +445,10 @@ void run_harp()
 
                 // The rest of the classes are mutually exclusive.
                 if (isImplausible) {
-                    courseClass[batch_start_idx + task.no] = L2_implausible;
+                    coarseClass[batch_start_idx + task.no] = L2_implausible;
                     log_L2_implausible.fetch_add(1);
                 } else {
-                    courseClass[batch_start_idx + task.no] = L2_plausible;
+                    coarseClass[batch_start_idx + task.no] = L2_plausible;
                     log_L2_plausible.fetch_add(1);
 
                     // Assigning detailed class for L2 plausible streamlines.
@@ -500,10 +502,10 @@ void run_harp()
         return;
     }
 
-    // Write the course labels
-    if (writeCourseLabels) {
-        if (!writeBinaryFile(out_course_labels, courseClass)) {
-            disp(MSG_ERROR, "Failed to write the output course labels to %s.", out_course_labels.c_str());
+    // Write the coarse labels
+    if (writeCoarseLabels) {
+        if (!writeBinaryFile(out_coarse_labels, coarseClass)) {
+            disp(MSG_ERROR, "Failed to write the output coarse labels to %s.", out_coarse_labels.c_str());
             return;
         }
     }
@@ -579,7 +581,7 @@ void harp(CLI::App* app)
     app->formatter(std::make_shared<CustomHelpFormatter>());
  
     const std::string info = "HARP (Hierarchical Anatomical Refinement of Pathways) labels streamlines based on their end point connectivity and trajectory. It can be used to identify and filter out implausible streamlines that are likely to be false positives, as well as to classify plausible streamlines into different classes based on their end point connectivity patterns."
-        "\n\nThe classification is performed in two levels: L1 classification identifies implausible streamlines that either enter cerebrospinal fluid (CSF) or fail to terminate in white matter (WM), while L2 classification further categorizes the L1 plausible streamlines based on their specific end point connectivity patterns, e.g., whether they connect left and right hemisphere GM, or whether they connect to subcortical regions, etc."
+        "\n\nThe classification is performed in two levels: L1 classification identifies implausible streamlines that either enter cerebrospinal fluid (CSF) or terminate in white matter (WM), i.e., have an end that is not in gray matter (GM, cortical or cerebellar), subcortical regions or brain stem, while L2 classification further categorizes the L1 plausible streamlines based on their specific end point connectivity patterns, e.g., whether they connect left and right hemisphere GM, or whether they connect to subcortical regions, etc."
         "\n\nThe input tractogram is expected to be in the subject's native space, and the xact surface, which can be generated using the \033[1mprepXact\033[0m command, is expected to be in the same space as the tractogram. The xact surface should have a field named \'xact\' that defines the anatomical regions for each vertex (see the prepXact documentation)."
         "\n\nThe output of HARP is a set of labels for each streamline, which can be used for filtering or further analysis. The default HARP output is a binary file containing the detailed class labels for each streamline, which has a total of 34 classes.\n"
         "\nDetailed class labels:"
@@ -618,17 +620,17 @@ void harp(CLI::App* app)
         "\n  \033[1m 33\033[0m: L1_implausible_CSF_entry"
         "\n  \033[1m 34\033[0m: L1_implausible_WM_termination\n"
         "\nThe first 21 classes are for plausible streamlines and are defined based on their end point connectivity patterns, while the last 13 classes are for implausible streamlines and are defined based on the specific reasons for their implausibility."
-        "\n\nThe summary counts for each class can also be written to a CSV file using the \'--out_counts option\'."
-        "\n\nHARP can optionally write a separate binary file containing the following course class labels.\n"
-        "\nCourse class labels:"
+        "\n\nThe summary counts for each class can also be written to a CSV file using the \'--out_counts\' option."
+        "\n\nHARP can optionally write a separate binary file containing the following coarse class labels.\n"
+        "\nCoarse class labels:"
         "\n  \033[1m  1\033[0m: L1 implausible"
         "\n  \033[1m  2\033[0m: L1 plausible"
         "\n  \033[1m  3\033[0m: L2 implausible"
         "\n  \033[1m  4\033[0m: L2 plausible\n"
 
-        "\n\n\033[1mNOTE 1\033[0m:The binary files containing the class labels can be used with the \033[1mselect\033[0m command. For example, to select only L2 plausible streamlines, you can use the command: \n"
+        "\n\n\033[1mNOTE 1\033[0m: The binary files containing the class labels can be used with the \033[1mselect\033[0m command. For example, to select only L2 plausible streamlines, you can use the command: \n"
 
-        "\n\033[1mtrekker select input_tractogram.trx output_L2_plausible.trx -l course_labels_obtained_with_HARP.bin,4  \033[0m"
+        "\n\033[1mtrekker select input_tractogram.trx output_L2_plausible.trx -l coarse_labels_obtained_with_HARP.bin,4  \033[0m"
 
         "\n\n\033[1mNOTE 2\033[0m: If you intend to use HARP on whole-brain tractograms obtained with other tools, e.g. MRtrix ACT tractograms, please first use the \033[1mfilter\033[0m command with the \'--xact\' option. This trims the ends of the streamlines to ensure that the end points are correctly classified by HARP, e.g: \n"
 
@@ -637,24 +639,24 @@ void harp(CLI::App* app)
 
         "\n\n\033[1mREFERENCES\033[0m:"
         "\n\n[Leserri2026] Leserri S, Rockland K.S., Aydogan D.B., “HARP: Hierarchical anatomical refinement of pathways for whole-brain tractography” (under review) 2026 "
-        "\n\n[Leserri2024] Leserri S, Aydogan D.B., “HARP: Hierarchical anatomical refinement of pathways in tractography”, Proceedings of the 27th Annual Meeting of the International Society of Magnetic Resonance in Medicine (ISMRM) 2024, doi: 10.58530/2024/2160.";
+        "\n\n[Leserri2024] Leserri S, Aydogan D.B., “HARP: Hierarchical anatomical refinement of pathways in tractography”, Proceedings of the 32nd Annual Meeting of the International Society of Magnetic Resonance in Medicine (ISMRM) 2024, doi: 10.58530/2024/2160.";
 
     setInfo(app,info);
 
-    app->description("applies harp");
+    app->description("labels streamlines based on their end points and trajectories");
 
     app->add_option("<input_tractogram>",    inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk)")
         ->required()
         ->check(CLI::ExistingFile);
 
-    app->add_option ("<xact>",               xact_fname,         "Combined xact surface mesh file created prepXact (.vtk)")
+    app->add_option ("<xact>",               xact_fname,         "Combined xact surface mesh file created with prepXact (.vtk)")
         ->required()
         ->check(CLI::ExistingFile);
 
     app->add_option ("<out_labels>",         out_labels,         "Output uint16 type binary file that contains the detailed class labels for each streamline.")
         ->required();
 
-    app->add_option ("--out_course_labels",  out_course_labels,  "Output uint16 type binary file that contains the course class labels for each streamline.");
+    app->add_option ("--out_coarse_labels",  out_coarse_labels,  "Output uint16 type binary file that contains the coarse class labels for each streamline.");
     app->add_option ("--out_counts",         out_counts,         "Output CSV file with harp counts and log values.");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");

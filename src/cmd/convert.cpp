@@ -20,6 +20,29 @@ namespace CMDARGS_CONVERT {
 
 using namespace CMDARGS_CONVERT; 
 
+static void convertImage()
+{
+
+    if (!ensureIMGorMGH(out_fname)) return;
+    if (!parseForceOutput(out_fname,force,{inp_fname})) return;
+
+    if (ascii || (*dtype_option) || (mode!="format") || !reference.empty()) {
+        disp(MSG_ERROR,"The --ascii, --dtype, --mode and --reference options are not available for images.");
+        return;
+    }
+
+    NIBR::Image<float> header;
+    NIBR::DATATYPE     type;
+    if (!readImageHeader(header,inp_fname,type)) return;
+
+    const bool success = withImageType(type, [&](auto val)->bool {
+        NIBR::Image<decltype(val)> img(inp_fname);
+        return img.read() && writeImageAs(img,type,out_fname);
+    });
+
+    if (success) disp(MSG_INFO,"Image written to: %s", out_fname.c_str());
+}
+
 static void convertSurface()
 {
 
@@ -61,6 +84,11 @@ void run_convert()
 { 
 
     parseCommon(numberOfThreads,verbose);
+
+    if (isImageFile(inp_fname)) {
+        convertImage();
+        return;
+    }
 
     if (isSurfaceFile(inp_fname)) {
         convertSurface();
@@ -186,17 +214,17 @@ void convert(CLI::App* app)
 
     app->formatter(std::make_shared<CustomHelpFormatter>());
 
-    const std::string info = "The input can be a tractogram or a surface mesh, which is detected automatically. Only the mesh is converted for surfaces. Fields of the input surface are not written to the output.\n\n\033[1mWARNING\033[0m: The .trk format has ambiguous definitions, leading to different interpretations by various software tools. For example, DSI Studio and TrackVis interpret this format differently. We follow the nibabel convention. Please ensure that conversions involving the .trk format are done accurately and are compatible with the software you have previously used.";
+    const std::string info = "The input can be a tractogram, a surface mesh or an image, which is detected automatically. Only the mesh is converted for surfaces. Fields of the input surface are not written to the output. Images keep their datatype if the output format supports it.\n\n\033[1mWARNING\033[0m: The .trk format has ambiguous definitions, leading to different interpretations by various software tools. For example, DSI Studio and TrackVis interpret this format differently. We follow the nibabel convention. Please ensure that conversions involving the .trk format are done accurately and are compatible with the software you have previously used.";
 
     setInfo(app,info);
 
-    app->description("converts tractogram and surface mesh file formats");
+    app->description("converts tractogram, surface mesh and image file formats");
 
-    app->add_option("<input>",               inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)")
+    app->add_option("<input>",               inp_fname,          "Input tractogram (.trx, .vtk, .tck, .trk), surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm), or image (.nii, .nii.gz, .mgh, .mgz)")
         ->required()
         ->check(CLI::ExistingFile);
      
-    app->add_option("<output>",              out_fname,          "Output tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii)")
+    app->add_option("<output>",              out_fname,          "Output tractogram (.trx, .vtk, .tck, .trk), surface mesh (.vtk, .gii), or image (.nii, .nii.gz, .mgh, .mgz)")
         ->required( );
 
     app->add_option("--reference,-r",        reference,          "Reference image. Required for .vtk/.tck → .trk. Optional for .trx output (sets VOXEL_TO_RASMM and DIMENSIONS). For surface meshes, it is required for the \"FSLtoRASmm\" and \"Freesurfer2RASmm\" modes. For \"Freesurfer2RASmm\", use the orig.mgz image under the Freesurfer /mri directory.")

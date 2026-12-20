@@ -11,6 +11,7 @@ import os
 import re
 import struct
 import sys
+import zipfile
 
 data_dir, out_dir = sys.argv[1], sys.argv[2]
 os.makedirs(out_dir, exist_ok=True)
@@ -105,7 +106,7 @@ write_nifti("dMRI_mask.nii.gz", [3, 3, 3], "B", [1] * 27)
 
 
 # --- Freesurfer folder, where the white matter of each hemisphere is a ball with 14 mm radius ---
-def freesurfer_ball(side, cx, radius=14.0, rows=40, cols=80):
+def freesurfer_ball(side, cx, folder="fs", thickness=0, radius=14.0, rows=40, cols=80):
     xyz = [(cx, 0.0, radius)]
     for r in range(1, rows):
         a = math.pi * r / rows
@@ -121,21 +122,88 @@ def freesurfer_ball(side, cx, radius=14.0, rows=40, cols=80):
         for r in range(1, rows - 1):
             faces.append((ring(r, c), ring(r + 1, c), ring(r + 1, c + 1)))
             faces.append((ring(r, c), ring(r + 1, c + 1), ring(r, c + 1)))
-    write("fs/surf/%s.white" % side, b"\xff\xff\xfe" + b"created by make_test_inputs.py\n\n" + struct.pack(">2i", len(xyz), len(faces))
-          + b"".join(struct.pack(">3f", *p) for p in xyz) + b"".join(struct.pack(">3i", *t) for t in faces))
+    def write_surface(name, vertices):
+        write("%s/surf/%s.%s" % (folder, side, name), b"\xff\xff\xfe" + b"created by make_test_inputs.py\n\n" + struct.pack(">2i", len(vertices), len(faces))
+              + b"".join(struct.pack(">3f", *p) for p in vertices) + b"".join(struct.pack(">3i", *t) for t in faces))
+    write_surface("white", xyz)
+    if thickness > 0:
+        s = (radius + thickness) / radius
+        write_surface("pial", [(cx + (p[0] - cx) * s, p[1] * s, p[2] * s) for p in xyz])
     # Cortex excludes the part of the surface that faces the other hemisphere
     cortex = [n for n, p in enumerate(xyz) if (abs(p[0]) > abs(cx) - 0.7 * radius)]
-    write("fs/label/%s.cortex.label" % side, "#!ascii label\n%d\n" % len(cortex) + "".join("%d  %.3f  %.3f  %.3f 0.0\n" % ((n,) + xyz[n]) for n in cortex))
+    write("%s/label/%s.cortex.label" % (folder, side), "#!ascii label\n%d\n" % len(cortex) + "".join("%d  %.3f  %.3f  %.3f 0.0\n" % ((n,) + xyz[n]) for n in cortex))
 
 
 for folder in ("surf", "label", "mri"):
     os.makedirs(os.path.join(out_dir, "fs", folder), exist_ok=True)
-freesurfer_ball("lh", -16.0)
-freesurfer_ball("rh", 16.0)
+    os.makedirs(os.path.join(out_dir, "fs_pial", folder), exist_ok=True)   # also has pial surfaces, gray matter is 2.5 mm thick
+for side, cx in (("lh", -16.0), ("rh", 16.0)):
+    freesurfer_ball(side, cx)
+    freesurfer_ball(side, cx, "fs_pial", 2.5)
 mgh = struct.pack(">7ih", 1, 64, 64, 64, 1, 0, 0, 1) + struct.pack(">15f", 1, 1, 1, -1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
-for name in ("orig.mgz", "aparc+aseg.mgz"):
-    with gzip.open(os.path.join(out_dir, "fs", "mri", name), "wb") as f:
+for name in ("fs/mri/orig.mgz", "fs/mri/aparc+aseg.mgz", "fs_pial/mri/orig.mgz"):
+    with gzip.open(os.path.join(out_dir, *name.split("/")), "wb") as f:
         f.write(mgh.ljust(284, b"\0") + bytes(64 ** 3))
 write("bad.label", "#!ascii label\n1\n1000000  0.0  0.0  0.0 0.0\n")
 
+# --- Superpeaks along the x axis. Their length is only 0.1, since tracking should not depend on it ---
+write_nifti("superpeaks.nii.gz", [40, 40, 40, 3], "f", [0.1] * 64000 + [0.0] * 128000)
+write_nifti("superbias.nii.gz", [40, 40, 40], "f", [1.0] * 64000)
+write_nifti("superbias_0.nii.gz", [40, 40, 40], "f", [0.0] * 64000)
+write_nifti("superbias_nan.nii.gz", [40, 40, 40], "f", [1.0 if n % 40 >= 30 else math.nan for n in range(64000)])    # NaN where x is smaller than 59 mm
+
+# --- Parameter images for tracking ---
+half = [int(n % 40 >= 22) for n in range(64000)]                                        # 1 where x is larger than 43 mm
+write_nifti("param_100_half.nii.gz", [40, 40, 40], "f", [100.0 if h else 0.05 for h in half])
+write_nifti("param_100_nan.nii.gz", [40, 40, 40], "f", [100.0 if h else math.nan for h in half])
+write_nifti("param_half_nan.nii.gz", [40, 40, 40], "f", [math.nan if h else 0.05 for h in half])
+write_nifti("param_small.nii.gz", [22, 40, 40], "f", [0.05] * 35200)                    # Ends where x is 43 mm
+write_nifti("param_nan.nii.gz", [40, 40, 40], "f", [math.nan] * 64000)
+write_nifti("param_0.nii.gz", [40, 40, 40], "f", [0.0] * 64000)
+
+# --- Derivatives. A straight streamline along x, which passes 0.5 mm below the center of voxel 5,5,5, and crosses a flat surface at x = 15 mm ---
+points = [(float(x), 9.5, 10.0) for x in range(-1, 20)]
+header = "mrtrix tracks\ndatatype: Float32LE\ncount: 1\nfile: . 64\nEND\n"
+write("line.tck", header.encode().ljust(64, b"\n") + struct.pack("<%df" % (3 * len(points) + 6), *[v for p in points for v in p], *[math.nan] * 3, *[math.inf] * 3))
+corner = lambda r, c: r * 16 + c
+tris   = [t for r in range(15) for c in range(15) for t in ((corner(r, c), corner(r + 1, c), corner(r + 1, c + 1)), (corner(r, c), corner(r + 1, c + 1), corner(r, c + 1)))]
+write("plane.vtk", "# vtk DataFile Version 3.0\nplane\nASCII\nDATASET POLYDATA\nPOINTS 256 float\n" + "".join("15 %.1f %.1f\n" % (r + 2.3, c + 2.4) for r in range(16) for c in range(16))
+      + "POLYGONS %d %d\n" % (len(tris), 4 * len(tris)) + "".join("3 %d %d %d\n" % t for t in tris))
+write("directions.txt", "1 0 0\n0 1 0\n0 0 1\n")
+write("directions_2.txt", "1 0 0\n0 1 0\n")
+write_nifti("der_grid.nii.gz", [10, 10, 10], "B", [0] * 1000)
+write_nifti("der_mask.nii.gz", [10, 10, 10], "B", [int(n % 10 == 5) for n in range(1000)])
+write_nifti("der_mask_small.nii.gz", [9, 10, 10], "B", [1] * 900)
+write_nifti("derivatives.nii.gz", [2, 2, 2, 3], "f", [1.0] * 8 + [-2.0] * 8 + [3.0] * 8)
+write_nifti("derivatives_0.nii.gz", [2, 2, 2, 3], "f", [0.0] * 24)
+
+# --- A .trx file with groups. It has 3 streamlines along x, each with 5 points ---
+with zipfile.ZipFile(os.path.join(out_dir, "groups.trx"), "w") as z:
+    for name, content in [("header.json", '{"DIMENSIONS": [10, 10, 10], "NB_STREAMLINES": 3, "NB_VERTICES": 15, "VOXEL_TO_RASMM": [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]}'),
+                          ("positions.3.float32", struct.pack("<45f", *[v for s in range(3) for x in range(5) for v in (x, s, 0)])),
+                          ("offsets.uint64", struct.pack("<4Q", 0, 5, 10, 15)),
+                          ("groups/firstTwo.uint32", struct.pack("<2I", 0, 1)),
+                          ("groups/onlyLast.uint32", struct.pack("<I", 2))]:
+        z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), content)
+# The second one of the 4 streamlines has no points. Values of the streamlines are 10, 11, 12 and 13.
+with zipfile.ZipFile(os.path.join(out_dir, "empty_streamline.trx"), "w") as z:
+    for name, content in [("header.json", '{"DIMENSIONS": [10, 10, 10], "NB_STREAMLINES": 4, "NB_VERTICES": 6, "VOXEL_TO_RASMM": [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]}'),
+                          ("positions.3.float32", struct.pack("<18f", *range(18))),
+                          ("offsets.uint64", struct.pack("<5Q", 0, 2, 2, 4, 6)),
+                          ("dps/value.float32", struct.pack("<4f", 10, 11, 12, 13))]:
+        z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), content)
+write("trx_ids.txt", "7\n8\n100001\n")
+
 print("Created the test inputs in %s" % out_dir)
+
+# --- Images for the image commands ---
+write_nifti("img_u8.nii.gz", [10, 8, 6], "B", [n % 200 + 1 for n in range(480)])        # values are between 1 and 200
+write_nifti("img_x.nii.gz", [20, 20, 20], "f", [2.0 * (n % 20) for n in range(8000)])   # each voxel has its own x coordinate
+write_nifti("img_7.nii.gz", [20, 20, 20], "f", [7.0] * 8000)
+write_nifti("img_ball.nii.gz", [20, 20, 20], "f",                                       # ball with 10 mm radius at 19,19,19
+            [10 - math.dist((2 * (n % 20), 2 * (n // 20 % 20), 2 * (n // 400)), (19, 19, 19)) for n in range(8000)])
+write_nifti("img_lattice_ball.nii.gz", [20, 20, 20], "f",                               # surface passes through the voxel centers, which leads to faces with zero area
+            [10 - math.dist((2 * (n % 20), 2 * (n // 20 % 20), 2 * (n // 400)), (20, 20, 20)) for n in range(8000)])
+write_nifti("img_sf.nii.gz", [2, 2, 2, 60], "f", [v[2] ** 2 for v in bvecs[1:61] for _ in range(8)])
+write("sf_directions.txt",        "".join("%.6f %.6f %.6f\n" % v for v in bvecs[1:61]))
+write("sf_directions_scaled.txt", "".join("%.6f %.6f %.6f\n" % tuple(3 * x for x in v) for v in bvecs[1:61]))

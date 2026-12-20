@@ -54,9 +54,9 @@ In this case, FOD image stores a spherical function at each voxel. Volume *n* of
 
 **Changing the order of directions**
 
-Trekker's **track** allows for flipping and reordering of the FOD order of directions using the *-orderOfDirections* option.
+Trekker's **track** allows for flipping and reordering of the FOD order of directions using the *--orderOfDirections* option.
 
-**-orderOfDirections <one of the 48 direction options>** Switches direction of FOD. By default XYZ is assumed (no change). A lower case can be used to switch the direction, e.g., xYZ switches the sign of the first component. The order of components can be changed as well, e.g., yXz switches the sign of the second component while replacing it with the first, at the same time the sign of the last component is also changed.
+**--orderOfDirections <one of the 48 direction options>** Switches direction of FOD. By default XYZ is assumed (no change). A lower case can be used to switch the direction, e.g., xYZ switches the sign of the first component. The order of components can be changed as well, e.g., yXz switches the sign of the second component while replacing it with the first, at the same time the sign of the last component is also changed.
 
 .. code-block:: bash
 

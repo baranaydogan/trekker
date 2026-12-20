@@ -16,7 +16,7 @@ maps tractogram features on an image
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<output image> TEXT REQUIRED`
   Output image name (.nii, .nii.gz)

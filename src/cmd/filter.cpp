@@ -1,5 +1,7 @@
 #include "cmd.h"
 
+using namespace NIBR;
+
 namespace CMDARGS_FILTER
 {
 
@@ -262,7 +264,7 @@ void filter(CLI::App *app)
         "\n       \033[1m 3.\033[0m If an image is provided followed by \'label\', as in \'-s img.nii label\', then it is considered as a mask that is created by thresholding values above zero. And during filtering, nearest neighbor interpolation is used."
         "\n       \033[1m 4.\033[0m If an image is provided followed by \'pvf\', as in \'-s img.nii pvf\', then it is considered to provide partial volume fraction. A value above zero is considered inside, and during filtering, linear interpolation is used."
         "\n       \033[1m 5.\033[0m If an image is provided followed by \'label\' and an integer, as in \'-s img.nii label 1023\', then the provided integer value is considered as a label and a label image is created only using that value. And during filtering, nearest neighbor interpolation is used."
-        "\n       \033[1m 6.\033[0m If an image is provided followed by \'pvf\' and an integer, as in \'-s img.nii label 0\', then it is considered that the input image is 4 dimensional, where the 4th dimension contains partial volume fractions, and the provided integer indicates the volume to use for filtering. A value above zero is considered inside, and during filtering, linear interpolation is used."
+        "\n       \033[1m 6.\033[0m If an image is provided followed by \'pvf\' and an integer, as in \'-s img.nii pvf 0\', then it is considered that the input image is 4 dimensional, where the 4th dimension contains partial volume fractions, and the provided integer indicates the volume to use for filtering. A value above zero is considered inside, and during filtering, linear interpolation is used."
         "\n  \033[1m \u2022 Surface files (.vtk, .gii): \033[0m "
         "\n       \033[1m 1.\033[0m Surfaces can be provided only as they are, as in \'-s surf.vtk\'."
         "\n       \033[1m 2.\033[0m If the surface is followed by x,y,z,r notation, as in \'-s surf.vtk 1.2,2.4,33.2,4\', then a disc centered at x,y,z with radius r is extracted and used for the rule."
@@ -286,8 +288,8 @@ void filter(CLI::App *app)
     app->add_option("--minlength",           minlength,          "Minimum length of the tracks. Default=0");
     app->add_option("--maxlength",           maxlength,          "Maximum length of the tracks. Default=infinite");
 
-    app->add_flag("--stopAtMax",             stopAtMax,          "If set to \"stop\", when maxLength is reached the propagation stops and the streamline is written in the output. If set to \"discard\", the streamline is not written in the output. Default=discard");
-    app->add_flag("--oneSided",              oneSided,           "If enabled tracking is done only towards the one direction.");
+    app->add_flag("--stopAtMax",             stopAtMax,          "If used, propagation stops when maxlength is reached, and the streamline is written in the output. By default, streamlines that reach maxlength are discarded. Requires a seed.");
+    app->add_flag("--oneSided",              oneSided,           "If enabled tracking is done only towards one direction.");
     app->add_flag("--skipSeed",              skipSeed,           "Does not output the points that are within seed region");
     // app->add_flag("--allowEdgeSeeds",        allowEdgeSeeds,     "Allows seeding at the edges of pathway rules. Default: false");
     app->add_option("--seed_trials",         seedTrials,         "Number of random trials for assigning seed. Default: 0");

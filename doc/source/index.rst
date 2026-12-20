@@ -5,7 +5,7 @@ Trekker
 
     November 25\ :sup:`th`, 2025
 
-    **UPDATE:** Trekker v1.0.0-rc6 is now out with major improvements!
+    **UPDATE:** Trekker v1.0.0 is now out! Please see the release notes below for the new commands and the changes.
 
     - **XACT**: We introduced eXtended Anatomically Constrained Tractography (XACT) for whole-brain tractography as an experimental feature. See the `XACT guide <../guide/XACT.html>`__ for more details. 
     
@@ -48,15 +48,15 @@ Option 1: Stand-alone executables
 
 Download the appropriate stand-alone executable for your operating system:
 
-*   **Linux:** :download:`linux_binary.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/linux_binary.zip>`
-*   **macOS:** :download:`macOS-universal_binary.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/macOS-universal_binary.zip>`
-*   **Windows:** :download:`windows_binary.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/windows_binary.zip>`
+*   **Linux:** :download:`linux_binary.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0/linux_binary.zip>`
+*   **macOS:** :download:`macOS-universal_binary.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0/macOS-universal_binary.zip>`
+*   **Windows:** :download:`windows_binary.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0/windows_binary.zip>`
 
 After downloading and extracting the archive, you can run the executable.
 
 **Testing:**
 
-- Download and extract the datasets and scripts we prepared for testing by clicking here, `tests.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0-rc6/tests.zip>`_.
+- Download and extract the datasets and scripts we prepared for testing by clicking here, `tests.zip <https://github.com/dmritrekker/trekker/releases/download/v1.0.0/tests.zip>`_.
 - Copy paste your executable under the ``testScripts`` folder.
 - Run the provided test script for your operating system.
 
@@ -94,8 +94,8 @@ Shortly, if your system has CMake (min version 3.15), OpenMP, and a modern compi
 
 **Step 2: Modify and run the build script**
 
-- **For Linux:** Edit ``build_Linux.sh``
-- **For Windows:** Edit ``build_win.sh``
+- **For Linux:** Edit ``build_linux.sh``
+- **For Windows:** Edit ``build_win.bat``
 - **For macOS:** Edit ``build_macOS.sh``
 
 
@@ -115,39 +115,47 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
        </tr>
        <tr>
            <td style="padding: 8px;"><strong><a href="../commands/addColor.html">addColor</a></strong></td>
-           <td style="padding: 8px;">Adds colors to streamlines (.vtk only).</td>
+           <td style="padding: 8px;">Adds colors to streamlines (.trx and .vtk output).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/convert.html">convert</a></strong></td>
-           <td style="padding: 8px;">Converts tractogram and surface mesh file formats.</td>
+           <td style="padding: 8px;">Converts tractogram, surface mesh and image file formats.</td>
        </tr>
        <tr>
+           <td style="padding: 8px;"><strong><a href="../commands/derivative.html">derivative</a></strong></td>
+           <td style="padding: 8px;">Directional derivatives of structural connectivity.</td>
+       </tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/diff.html">diff</a></strong></td>
            <td style="padding: 8px;">Finds the differences between two tractograms or two surface meshes.</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/dMRI.html">dMRI</a></strong></td>
            <td style="padding: 8px;">dMRI commands</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/fieldExport.html">fieldExport</a></strong></td>
            <td style="padding: 8px;">Exports fields from a tractogram (.trx, .vtk) or a surface mesh (.vtk).</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/fieldImport.html">fieldImport</a></strong></td>
            <td style="padding: 8px;">Adds a new field to a tractogram (.trx, .vtk) or a surface mesh (.vtk) with values read from a file.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/fieldRemove.html">fieldRemove</a></strong></td>
            <td style="padding: 8px;">Removes a field from a tractogram (.trx, .vtk) or a surface mesh (.vtk).</td>
        </tr>
-       <tr style="background-color: #f2f2f2;">
+       <tr>
            <td style="padding: 8px;"><strong><a href="../commands/filter.html">filter</a></strong></td>
            <td style="padding: 8px;">Trekker employs an intuitive set of pathway rules to filter tractograms. The rules can be specified with surface meshes, as well as with spheres, image masks and partial volume fractions.</td>
        </tr>
+       <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px;"><strong><a href="../commands/harp.html">harp</a></strong></td>
+           <td style="padding: 8px;">Labels streamlines based on their end points and trajectories, e.g., to find implausible streamlines.</td>
+       </tr>
        <tr>
-           <td style="padding: 8px;"><strong><a href="../commands/img2track.html">img2track</a></strong></td>
-           <td style="padding: 8px;">Maps image values on a tractogram.</td>
+           <td style="padding: 8px;"><strong><a href="../commands/image.html">image</a></strong></td>
+           <td style="padding: 8px;">Image commands, e.g., for resampling images and mapping image values on tractograms and surface meshes.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/info.html">info</a></strong></td>
@@ -215,8 +223,8 @@ Examples
              --seed_count 100000 \
              --pathway discard_if_ends_inside WHITE_MATTER.nii.gz \
              --pathway discard_if_enters CSF.nii.gz \
-             --minLength 20 \
-             --maxLength 300 \
+             --minlength 20 \
+             --maxlength 300 \
              --output OUT_TRACK.vtk
 
 **Fiber filtering example:**
@@ -229,6 +237,49 @@ Examples
              --seed WHITE_MATTER_SURFACE.gii \
              --pathway require_end_inside LEFT_THAL.nii.gz \
              --output OUT_TRACK.vtk
+
+
+Release notes for Trekker-v1.0.0
+--------------------------------
+December 2026
+
+This is the first full release after the release candidates.
+
+    - **New feature 1 - Surface and image commands**: The new :doc:`surface <commands/surface>` and :doc:`image <commands/image>` commands have tools to process surface meshes and images, e.g., remeshing, smoothing, cropping, resampling, and mapping values between images and surface meshes.
+
+    - **New feature 2 - HARP**: The new :doc:`harp <commands/harp>` command labels streamlines based on their end points and trajectories, which can be used to find implausible streamlines. The labels can be used with the new ``--label`` option of `select`.
+
+    - **New feature 3 - Superficial fiber tracking (experimental)**: The new :doc:`prepSuperpeaks <commands/prepSuperpeaks>` command prepares surface based priors from a Freesurfer folder. These are used with the ``--superpeaks`` and ``--superbias`` options of `track`, which can also change the tracking parameters between the cortex and deep white matter, e.g., ``--minDataSupport 0.001 0.01``.
+
+    - **New feature 4 - Directional derivatives**: The new :doc:`derivative <commands/derivative>` command computes directional derivatives of structural connectivity.
+
+    - **New feature 5 - TRX**: Tractograms can be read and written in .trx format.
+
+    - **New feature 6 - Parameter images**: Tracking parameters, such as ``--minDataSupport`` and ``--minRadiusOfCurvature``, can be images, which allows their values to change in space. See :doc:`track <commands/track>` for details.
+
+    - **Improvement 1**: `filter` supports the XACT options, i.e., ``--xact`` and the related options.
+
+    - **Improvement 2**: `convert`, `diff`, `fieldExport`, `fieldImport`, `fieldRemove`, `merge` and `transform` also work with surface meshes. `convert` also works with images.
+
+    - **Improvement 3**: The ``--weights`` option of `track2img` works with the `segmentLength` and `DEC_segmentLength` features.
+
+    - **Improvement 4**: Regions that are given with ``--discard_seed`` can be followed by options, e.g., ``surf.vtk 0.5 2D``.
+
+    - **Improvement 5**: Commands return a non-zero exit code when there is an error.
+
+    - **Improvement 6**: Added many automatic checks to the test scripts.
+
+    - **Bug fix 1**: Linear interpolation is now correct on the last slices of images. Values within two voxels before the first slices are also fixed.
+
+    - **Bug fix 2**: Files that are used as an input can't be overwritten by the output of the same command.
+
+    - **Bug fix 3**: Headers of .tck files are now compatible with NiBabel.
+
+    - **Bug fix 4**: `prepXact` gives an error, and does not write an output, if Freesurfer files are missing.
+
+    - **Changed 1:** `img2track` is now ``image map2track``.
+
+    - **Changed 2:** The file for the ``--selection`` option of `select` must have uint8 values. It was read as float32 before.
 
 
 Release notes for Trekker-v1.0.0-rc6
@@ -413,13 +464,15 @@ August 6\ :sup:`th`, 2024
 
    commands/addColor.rst
    commands/convert.rst
+   commands/derivative.rst
    commands/diff.rst
    commands/dMRI.rst
    commands/fieldExport.rst
    commands/fieldImport.rst
    commands/fieldRemove.rst
    commands/filter.rst
-   commands/img2track.rst
+   commands/harp.rst
+   commands/image.rst
    commands/info.rst
    commands/merge.rst
    commands/prepSuperpeaks.rst

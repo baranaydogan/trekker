@@ -22,7 +22,7 @@ The example below shows probably the simplest approach to obtain a whole brain t
 
 - **seed**
 
-- **a seed count**, **seed count per voxel** or **time limit**: if a seed image is specified, **-seed_count** or **-seed_countPerVoxel** options specify the number of streamlines to compute. Trekker generates 1 streamline per seed. If none of the two parameters were specified then **runTimeLimit** option must be used to limit the duration of tracking. Tracking stops either when the required number of streamlines are reconstructed or the time limit is reached, whichever comes first. When tracking stops due to time limit, all the streamlines that are computed so far are written to the disk.
+- **a seed count**, **seed density** or **time limit**: the **--seed_count** or **--seed_density** options specify the number of streamlines to compute. Trekker generates 1 streamline per seed. If none of the two parameters were specified then the **--runTimeLimit** option must be used to limit the duration of tracking. Tracking stops either when the required number of streamlines are reconstructed or the time limit is reached, whichever comes first. When tracking stops due to time limit, all the streamlines that are computed so far are written to the disk.
 
 During tracking, Trekker displays information on the terminal screen showing the parameters as well as the progress.
 

@@ -109,6 +109,7 @@ void run_fieldExport()
                 for (std::vector<NIBR::TractogramField>::iterator it=fields.begin(); it!=fields.end(); it++) {
                     clearField(*it,tractogram);
                 }
+                clearField(field,tractogram);
                 return;
             }
                 
@@ -176,6 +177,8 @@ void run_fieldExport()
         
         
         fclose(out);
+
+        for (auto& field : fields) clearField(field,tractogram);
         
     } else {
         NIBR::disp(MSG_ERROR,"Field(s) not found");
@@ -193,7 +196,7 @@ void fieldExport(CLI::App* app)
     
     app->add_flag("--skipFieldNames,-s",     skipWritingFieldName,  "Skip writing of field names in the first row of output");
     
-    app->add_option("--fields",              field_name_list,       "Names of the fields to export that are separated with comma, e.g, field1,field2,field4 ")
+    app->add_option("--fields",              field_name_list,       "Names of the fields to export that are separated with comma, e.g., field1,field2,field4 ")
         ->required()
         ->delimiter(',');
 

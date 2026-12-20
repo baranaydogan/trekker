@@ -16,10 +16,10 @@ adds colors to streamlines (.vtk only)
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<output tractogram> TEXT REQUIRED`
-  Output tractogram (.vtk)
+  Output tractogram (.trx, .vtk)
 
 |
 

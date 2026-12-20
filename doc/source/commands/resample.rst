@@ -16,10 +16,10 @@ resamples streamlines in a tractogram
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<output tractogram> TEXT REQUIRED`
-  Output tractogram (.vtk, .tck)
+  Output tractogram (.trx, .vtk, .tck)
 
 |
 

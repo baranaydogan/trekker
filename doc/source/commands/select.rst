@@ -16,10 +16,10 @@ selects streamlines from a tractogram
 **Positionals**
 
 - `<input tractogram> TEXT:FILE REQUIRED`
-  Input tractogram (.vtk, .tck, .trk)
+  Input tractogram (.trx, .vtk, .tck, .trk)
 
 - `<output tractogram> TEXT REQUIRED`
-  Output tractogram (.vtk, .tck, .trk)
+  Output tractogram (.trx, .vtk, .tck)
 
 |
 
@@ -37,10 +37,14 @@ selects streamlines from a tractogram
            <td style="padding: 8px;">File with binary values that mark selected streamlines with 1 and others with 0.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px; font-weight: 500;">-l, --label TEXT ...</td>
+           <td style="padding: 8px;">Select streamlines given a binary (uint16) file and a list of labels, e.g. <code>labels.uint16,10,223,3232</code>. The file has one label for each streamline, such as the output of <a href="harp.html">harp</a>.</td>
+       </tr>
+       <tr>
            <td style="padding: 8px; font-weight: 500;">-r, --random INT</td>
            <td style="padding: 8px;">Random tractogram file creating. One input required, total count for random lines.</td>
        </tr>
-       <tr>
+       <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-o, --ordered INT x 2</td>
            <td style="padding: 8px;">Ordered tractogram file creating. Two inputs required, begin and end index.</td>
        </tr>

@@ -7,6 +7,10 @@ bool ensureVTKorTRX(std::string fname);
 bool ensureNoTrk(std::string fname);
 bool ensureSURF(std::string fname);
 bool ensureIMG(std::string fname);
+bool ensureIMGorMGH(std::string fname);
+
+// Returns true if the file has an image extension (.nii, .nii.gz, .mgh, .mgz)
+bool isImageFile(const std::string& fname);
 
 // Returns true for surface meshes, and false for all other files. Both tractograms and surface meshes can be .vtk files, so the content of .vtk files is checked.
 bool isSurfaceFile(const std::string& fname);
