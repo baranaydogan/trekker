@@ -23,12 +23,13 @@ namespace CMDARGS_FILTER
     std::vector<std::string> seedList;
     std::vector<std::vector<std::string>> discardSeedList; // One region, with its options, for each use of --discard_seed
 
-    // Xact options
-    std::string xact_fname               = "";
-    bool xact_intracortical              = false;
-    bool xact_cranial                    = false;
-    bool xact_subcortical_deadend        = false;
-    bool xact_abnormality_deadend        = false;
+    // HARP options
+    std::string harp_fname               = "";
+    std::string harp_keep                = "plausible";
+    bool intracortical              = false;
+    bool cranial                    = false;
+    bool subcortical_deadend        = false;
+    bool abnormality_deadend        = false;
 
     std::string saveDisc    = "";
 
@@ -40,14 +41,12 @@ namespace CMDARGS_FILTER
 
 using namespace CMDARGS_FILTER;
 
-
-
 void run_filter()
 {
 
     parseCommon(numberOfThreads,verbose);
 
-    std::vector<std::string> inp_files = {inp_fname, xact_fname};
+    std::vector<std::string> inp_files = {inp_fname, harp_fname};
     for (const auto& list : {pathway, seedList}) inp_files.insert(inp_files.end(), list.begin(), list.end());
     for (const auto& list : discardSeedList) inp_files.insert(inp_files.end(), list.begin(), list.end());
 
@@ -56,10 +55,14 @@ void run_filter()
 
     if (!ensureNoTrk(out_fname)) return;
 
-    if ((xact_fname != "") && (!seedList.empty())) {
-        disp(MSG_ERROR, "--seed and --xact cannot be used together.");
+    const bool useHarp = (harp_fname != "");
+
+    if (useHarp && !seedList.empty()) {
+        disp(MSG_ERROR, "--seed and --harp cannot be used together.");
         return;
     }
+
+    if (useHarp && !NIBR::Harp().setClassesToKeep(harp_keep)) return; // Checked here to give the error before the long preparations
 
     // Initialize tractogram
     NIBR::TractogramReader reader(inp_fname);
@@ -83,34 +86,39 @@ void run_filter()
         if(!pw.add(seed)) return;
     }
 
-    // =======================
-    // XACT
-    XactTrackOption                xact_opts = XACT_TRACK_OPT_UNSET;
-    if (xact_intracortical)        xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_INTRACORTICAL);
-    if (xact_cranial)              xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_CRANIAL);
-    if (xact_subcortical_deadend)  xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_SUBCORTICAL_DEADEND);
-    if (xact_abnormality_deadend)  xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_ABNORMALITY_DEADEND);
+    // HARP: streamlines are first cropped to end in the regions of the segmentation, using the pathway rules.
+    // Implausible ones are discarded after that.
+    NIBR::Harp harp;
+    std::vector<PathwayRule> harp_rules;
 
-    std::vector<PathwayRule> xact_rules;
+    if (useHarp) {
 
-    if (xact_fname != "") {
-        
-       auto [success,seed,rules] = parseXactInput(xact_fname, xact_opts); 
-    
+        disp(MSG_INFO, "Preparing HARP");
+
+        int options = 0;
+        if (intracortical)       options |= TRACK_INTRACORTICAL;
+        if (cranial)             options |= TRACK_CRANIAL;
+        if (subcortical_deadend) options |= TRACK_SUBCORTICAL_DEADEND;
+        if (abnormality_deadend) options |= TRACK_ABNORMALITY_DEADEND;
+
+        auto [success,seed,rules] = parseHarpInput(harp_fname, options);
+
         if (!success) {
-            disp(MSG_ERROR, "Failed to parse xact rules from file: %s", xact_fname.c_str());
-            return; 
-        }
-            
-        if(!pw.add(seed)) {
-            disp(MSG_ERROR, "Failed to add xact seed rule from file: %s", xact_fname.c_str());
+            disp(MSG_ERROR, "Failed to prepare the pathway rules for HARP from file: %s", harp_fname.c_str());
             return;
         }
-            
-        std::swap(rules, xact_rules);
+
+        if (!pw.add(seed)) {
+            disp(MSG_ERROR, "Failed to add the seed rule for HARP from file: %s", harp_fname.c_str());
+            return;
+        }
+
+        std::swap(rules, harp_rules);
+
+        if (!harp.setClassesToKeep(harp_keep) || !harp.init(harp_fname)) return;
+        pw.setHarp(&harp);
 
     }
-    // =======================
 
     std::vector<std::string> tmp;
     for (const auto& region : discardSeedList) {
@@ -135,19 +143,18 @@ void run_filter()
     if(!pw.setSeedTrials(seedTrials))   return;
  
     auto rules = parsePathwayInput(pathway);
-    if ((!pathway.empty()) && rules.empty() && xact_rules.empty())
+    if ((!pathway.empty()) && rules.empty())
         return;
 
     for (auto r : rules) {
         if(!pw.add(r)) return;
     }
 
-    for (auto r : xact_rules) {
+    for (auto r : harp_rules) {
         if(!pw.add(r)) return;
     }
 
     pw.print();
-
 
     // Run pathFilter
 
@@ -295,11 +302,13 @@ void filter(CLI::App *app)
     app->add_option("--seed_trials",         seedTrials,         "Number of random trials for assigning seed. Default: 0");
     app->add_flag("--inOrder",               inOrder,            "If enabled all pathway requirements are going to be satisfied in the order that they are given. All pathway options should be defined for pathway_A/pathway_B in order to use this option");
     
-    app->add_option ("--xact,-x",                        xact_fname,                     "Combined XACT surface mesh file created with prepXact (experimental).");
-    app->add_flag   ("--xact_intracortical",             xact_intracortical,             "Performs tractography also within the intracortical regions defined in the XACT file (l_gm + r_gm + cer_gm).");
-    app->add_flag   ("--xact_cranial",                   xact_cranial,                   "Performs tractography also within the cranial region defined in the XACT file (bg).");
-    app->add_flag   ("--xact_subcortical_deadend",       xact_subcortical_deadend,       "Streamlines are truncated before they exit subcortical regions (l_sub + r_sub).");
-    app->add_flag   ("--xact_abnormality_deadend",       xact_abnormality_deadend,       "Streamlines are truncated before they exit abnormality regions (abn).");
+    auto harpOpt = app->add_option("--harp",              harp_fname,                 "Anatomical segmentation created with prepHarp (.vtk, .nii, .nii.gz). Streamlines are cropped so that they end in the regions of the segmentation, and the implausible ones are discarded using HARP. Can not be used together with --seed.")->check(CLI::ExistingFile);
+    app->add_option("--harp_keep",                        harp_keep,                  "Selects which streamlines to keep. This is a comma separated list of connections and rules, e.g. LN_GM-RN_GM,trj1. Connections include the parts of the regions, e.g. GM-BS includes LN_GM-BS, and ANY or UNKNOWN can also be used as a region. Other options are plausible, implausible and all. See the harp command for the names. Default=plausible")->needs(harpOpt)->type_name("CLASSES");
+    
+    app->add_flag  ("--intracortical",                    intracortical,              "Performs tractography also within gray matter (GM). Streamlines do not stop when they enter it, but before they exit it. Seeds can also be in this region. Requires --harp.")->needs(harpOpt);
+    app->add_flag  ("--cranial",                          cranial,                    "Performs tractography also outside of the brain (BG), e.g. for cranial nerves. Streamlines do not stop when they enter it, but before they exit it. Seeds can also be in this region. Requires --harp.")->needs(harpOpt);
+    app->add_flag  ("--subcortical_deadend",              subcortical_deadend,        "Streamlines stop before they exit subcortical gray matter (SUB). By default, they can pass through it. Requires --harp.")->needs(harpOpt);
+    app->add_flag  ("--abnormality_deadend",              abnormality_deadend,        "Streamlines stop before they exit abnormality (ABN). By default, they can pass through it. Requires --harp.")->needs(harpOpt);
 
     app->add_option("--maxOut",              maxOut,             "Maximum number of output streamlines.");
 

@@ -26,6 +26,7 @@ Usage: python3 check_output.py <check> <arguments>
   runs    <trekker> <arguments>                  command finishes with exit code 0
   fails   <trekker> <arguments>                  command gives an error, and its exit code is not 0
   message <text> <trekker> <arguments>           same as fails, and the output includes the text
+  prints  <text> <trekker> <arguments>           same as runs, and the output includes the text
   finishes <trekker> <arguments>                 command finishes without a crash, with any exit code. Its output is shown, and the check is only printed if it fails.
   summary                                        prints the number of passed and failed checks since the beginning of the test script. Exit code is 1 if a check failed.
 
@@ -172,10 +173,10 @@ def run(check, args):
     if check == "finishes":
         code = subprocess.run(args, timeout=TIME_LIMIT).returncode
         return not crashed(code), "exit code %d" % code
-    if check == "message":
+    if check in ("message", "prints"):
         code, out = execute(args[1:])
         found = args[0] in out
-        return found and code != 0 and not crashed(code), "exit code %d, \"%s\" %s" % (code, args[0], "found" if found else "not found")
+        return found and (code == 0 if check == "prints" else code != 0 and not crashed(code)), "exit code %d, \"%s\" %s" % (code, args[0], "found" if found else "not found")
     raise ValueError("unknown check")
 
 

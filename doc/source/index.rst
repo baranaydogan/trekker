@@ -7,12 +7,12 @@ Trekker
 
     **UPDATE:** Trekker v1.0.0 is now out! Please see the release notes below for the new commands and the changes.
 
-    - **XACT**: We introduced eXtended Anatomically Constrained Tractography (XACT) for whole-brain tractography as an experimental feature. See the `XACT guide <../guide/XACT.html>`__ for more details. 
-    
-      XACT enables the use of surface meshes as anatomical constraints along with extended options to the conventional ACT framework.
+    - **Anatomical constraints**: Whole-brain tractography can use an anatomical segmentation as an experimental feature, with the ``--harp`` option of `track`. See the `guide <../guide/anatomicalConstraints.html>`__ for more details.
 
-        - **Intracortical tracking:** XACT allows streamlines to be seeded and propagated within the gray matter, enabling detailed mapping of intracortical connectivity.
-        - **Cranial tracking:** XACT supports tracking that extends into cranial regions, enabling cranial nerve tracking.
+      The segmentation can be a surface mesh or an image. There are extended options to the conventional ACT framework.
+
+        - **Intracortical tracking:** Streamlines can be seeded and propagated within the gray matter, enabling detailed mapping of intracortical connectivity.
+        - **Cranial tracking:** Tracking can extend into cranial regions, enabling cranial nerve tracking.
         - **Track through subcortex:** or optionally treat subcortical regions as deadends.
     
     - **Purifibre**: We now moved `purifibre` under Trekker as a new command to remove spurious streamlines from tractograms.
@@ -166,12 +166,12 @@ Simply run ``trekker`` on the terminal. This will display help and the commands,
            <td style="padding: 8px;">Merges tractograms or surface meshes.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px;"><strong><a href="../commands/prepSuperpeaks.html">prepSuperpeaks</a></strong></td>
-           <td style="padding: 8px;">Generates surface based priors for superficial fiber tracking (experimental).</td>
+           <td style="padding: 8px;"><strong><a href="../commands/prepHarp.html">prepHarp</a></strong></td>
+           <td style="padding: 8px;">Prepares the anatomical segmentation for HARP (experimental).</td>
        </tr>
        <tr>
-           <td style="padding: 8px;"><strong><a href="../commands/prepXact.html">prepXact</a></strong></td>
-           <td style="padding: 8px;">Creates XACT surfaces for whole-brain tractography.</td>
+           <td style="padding: 8px;"><strong><a href="../commands/prepSuperpeaks.html">prepSuperpeaks</a></strong></td>
+           <td style="padding: 8px;">Generates surface based priors for superficial fiber tracking (experimental).</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px;"><strong><a href="../commands/purifibre.html">purifibre</a></strong></td>
@@ -257,7 +257,7 @@ This is the first full release after the release candidates.
 
     - **New feature 6 - Parameter images**: Tracking parameters, such as ``--minDataSupport`` and ``--minRadiusOfCurvature``, can be images, which allows their values to change in space. See :doc:`track <commands/track>` for details.
 
-    - **Improvement 1**: `filter` supports the XACT options, i.e., ``--xact`` and the related options.
+    - **Improvement 1**: `filter` can crop streamlines and discard the implausible ones, using a segmentation created with :doc:`prepHarp <commands/prepHarp>`. See the ``--harp`` option.
 
     - **Improvement 2**: `convert`, `diff`, `fieldExport`, `fieldImport`, `fieldRemove`, `merge` and `transform` also work with surface meshes. `convert` also works with images.
 
@@ -275,11 +275,11 @@ This is the first full release after the release candidates.
 
     - **Bug fix 3**: Headers of .tck files are now compatible with NiBabel.
 
-    - **Bug fix 4**: `prepXact` gives an error, and does not write an output, if Freesurfer files are missing.
-
     - **Changed 1:** `img2track` is now ``image map2track``.
 
     - **Changed 2:** The file for the ``--selection`` option of `select` must have uint8 values. It was read as float32 before.
+
+    - **Changed 3:** `prepXact` and the ``--xact`` option of `track`, which were in the release candidates, are replaced with :doc:`prepHarp <commands/prepHarp>` and ``--harp``. The other options are now ``--intracortical``, ``--cranial``, ``--subcortical_deadend`` and ``--abnormality_deadend``. Implausible streamlines are discarded by default. To keep them, use ``--harp_keep all``.
 
 
 Release notes for Trekker-v1.0.0-rc6
@@ -453,7 +453,7 @@ August 6\ :sup:`th`, 2024
    guide/tutorial.rst
    guide/FOD.rst
    guide/pathways.rst
-   guide/XACT.rst
+   guide/anatomicalConstraints.rst
 
 
 
@@ -475,8 +475,8 @@ August 6\ :sup:`th`, 2024
    commands/image.rst
    commands/info.rst
    commands/merge.rst
+   commands/prepHarp.rst
    commands/prepSuperpeaks.rst
-   commands/prepXact.rst
    commands/purifibre.rst
    commands/resample.rst
    commands/select.rst

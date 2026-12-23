@@ -28,9 +28,9 @@ def count(name, keyword):
         return int(re.search(keyword + rb" (\d+)", f.read()).group(1))
 
 
-def write_nifti(name, dims, datatype, values):
-    """Writes an image with 2 mm isotropic voxels. datatype is either "f" (float32) or "B" (uint8)."""
-    code, bitpix = {"f": (16, 32), "B": (2, 8)}[datatype]
+def write_nifti(name, dims, datatype, values, origin=(0, 0, 0)):
+    """Writes an image with 2 mm isotropic voxels. datatype is "f" (float32), "i" (int32) or "B" (uint8)."""
+    code, bitpix = {"f": (16, 32), "i": (8, 32), "B": (2, 8)}[datatype]
     h = bytearray(352)
     struct.pack_into("<i", h, 0, 348)
     struct.pack_into("<8h", h, 40, *([len(dims)] + dims + [1] * (7 - len(dims))))
@@ -39,7 +39,7 @@ def write_nifti(name, dims, datatype, values):
     struct.pack_into("<3f", h, 108, 352, 1, 0)
     struct.pack_into("<B", h, 123, 2)
     struct.pack_into("<2h", h, 252, 0, 1)
-    struct.pack_into("<12f", h, 280, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0)
+    struct.pack_into("<12f", h, 280, 2, 0, 0, origin[0], 0, 2, 0, origin[1], 0, 0, 2, origin[2])
     h[344:348] = b"n+1\0"
     with gzip.open(os.path.join(out_dir, name), "wb") as f:
         f.write(bytes(h) + struct.pack("<%d%s" % (len(values), datatype), *values))
@@ -161,6 +161,10 @@ write_nifti("param_small.nii.gz", [22, 40, 40], "f", [0.05] * 35200)            
 write_nifti("param_nan.nii.gz", [40, 40, 40], "f", [math.nan] * 64000)
 write_nifti("param_0.nii.gz", [40, 40, 40], "f", [0.0] * 64000)
 
+# --- 200 copies of a straight streamline along x, from 0 to 10 mm ---
+line = b"".join(struct.pack("<3f", 0.5 * n, 0, 0) for n in range(21)) + struct.pack("<3f", *[math.nan] * 3)
+write("lines.tck", b"mrtrix tracks\ndatatype: Float32LE\ncount: 200\nfile: . 80\nEND\n".ljust(80, b"\n") + line * 200 + struct.pack("<3f", *[math.inf] * 3))
+
 # --- Derivatives. A straight streamline along x, which passes 0.5 mm below the center of voxel 5,5,5, and crosses a flat surface at x = 15 mm ---
 points = [(float(x), 9.5, 10.0) for x in range(-1, 20)]
 header = "mrtrix tracks\ndatatype: Float32LE\ncount: 1\nfile: . 64\nEND\n"
@@ -195,6 +199,138 @@ with zipfile.ZipFile(os.path.join(out_dir, "empty_streamline.trx"), "w") as z:
 write("trx_ids.txt", "7\n8\n100001\n")
 
 print("Created the test inputs in %s" % out_dir)
+
+# --- Surface for HARP, where each region is a box, and streamlines with known labels. "far" is reached from the box without touching the others ---
+regions = {"L_WM": (501, (-20, 0, 0), (-120, 0, 0)),     "R_WM": (502, (20, 0, 0), (120, 0, 0)),
+           "L_GM": (201, (-20, 0, 20), (-20, 0, 120)),   "R_GM": (202, (20, 0, 20), (20, 0, 120)),
+           "L_SUB": (301, (-20, 20, 0), (-20, 120, 0)),  "R_SUB": (302, (20, 20, 0), (20, 120, 0)),
+           "CSF": (6, (0, 0, 40), (0, 0, 140)),        "CER_WM": (503, (0, -20, -20), (100, -20, -20)),
+           "CER_GM": (203, (0, -40, -20), (0, -140, -20)), "BS": (4, (0, 0, -20), (0, 0, -120))}
+corners   = [(x, y, z) for z in (-4, 4) for y in (-4, 4) for x in (-4, 4)]
+triangles = [(0, 2, 3), (0, 3, 1), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4), (2, 6, 7), (2, 7, 3), (0, 4, 6), (0, 6, 2), (1, 3, 7), (1, 7, 5)]
+# Writes a surface that has the region numbers in the vertex field "harp", as if it was created with prepHarp. Numbers are for level 2, and their first digit is the level 1 region.
+def write_harp(name, parts, level=2, field=b"harp"):                                 # parts: region number, vertices, triangles
+    V, F, first = b"", b"", 0
+    for _, points, tri in parts:
+        V += b"".join(struct.pack(">3f", *p) for p in points)
+        F += b"".join(struct.pack(">4i", 3, *(first + v for v in t)) for t in tri)
+        first += len(points)
+    NF = len(F) // 16
+    write(name, b"# vtk DataFile Version 3.0\nharp\nBINARY\nDATASET POLYDATA\nPOINTS %d float\n" % first + V + b"\nPOLYGONS %d %d\n" % (NF, 4 * NF) + F
+          + b"\nPOINT_DATA %d\nSCALARS %s int 1\nLOOKUP_TABLE default\n" % (first, field)
+          + b"".join(struct.pack(">i", harp_number(number, level)) * len(points) for number, points, _ in parts) + b"\n")
+
+def harp_number(number, level):
+    return int(str(number)[0]) if level == 1 else number
+
+def region_box(center):
+    return [tuple(a + b for a, b in zip(center, p)) for p in corners]
+
+region_parts = [(number, region_box(center), triangles) for number, center, _ in regions.values()]
+write_harp("harp_L1.vtk",         region_parts, level=1)
+write_harp("harp_L2.vtk",         region_parts)
+write_harp("harp_otherField.vtk", region_parts, field=b"label")                      # not a file created with prepHarp
+
+paths = [("L_GM L_GM", (201, 201), 2), ("L_GM R_GM", (201, 202), 2), ("L_SUB R_SUB", (301, 302), 2), ("CER_GM BS", (4, 203), 2), ("BS BS", (4, 4), 2),    # ends, and regions that are visited in between
+         ("R_GM L_WM R_GM", (-4, 0), -2), ("L_GM BS R_GM", (-10, 0), -2), ("BS CER_WM BS", (-13, 0), -2),
+         ("L_WM CSF L_GM", (-2, -3), -1), ("L_GM CSF R_GM", (-2, 0), -1), ("L_WM L_GM", (-3, 0), -1)]
+data = b""
+for path, _, _ in paths:
+    names = path.split()
+    stops = [regions[names[0]][1]] + [p for name in names[1:-1] for p in (regions[name][2], regions[name][1], regions[name][2])] + [regions[names[-1]][1]]
+    stops[1:1], stops[-1:-1] = [regions[names[0]][2]], [regions[names[-1]][2]]
+    for a, b in zip(stops, stops[1:]):
+        M = max(1, int(math.dist(a, b)))
+        data += b"".join(struct.pack("<3f", *(p + (q - p) * m / M for p, q in zip(a, b))) for m in range(M))
+    data += struct.pack("<3f", *stops[-1]) + struct.pack("<3f", *[math.nan] * 3)
+header = "mrtrix tracks\ndatatype: Float32LE\ncount: %d\nfile: . 80\nEND\n" % len(paths)
+write("harp.tck", header.encode().ljust(80, b"\n") + data + struct.pack("<3f", *[math.inf] * 3))
+shifted = struct.unpack("<%df" % (len(data) // 4), data)                              # same streamlines, but without points that are exactly on the surfaces
+write("harp_shifted.tck", header.encode().ljust(80, b"\n") + struct.pack("<%df" % len(shifted), *[v + 0.1 for v in shifted]) + struct.pack("<3f", *[math.inf] * 3))
+write("harp_labels.int64", struct.pack("<%dq" % (2 * len(paths)), *[v for p in paths for v in p[1]]))
+write("harp_coarse.int32", struct.pack("<%di" % len(paths), *[p[2] for p in paths]))
+
+# --- Same regions, but the left subcortex is replaced with an abnormality, and the right subcortex is missing or replaced with the background ---
+for name, new_numbers in [("harp_L2_abn.vtk", {"L_SUB": 7}), ("harp_L2_bg.vtk", {"L_SUB": 7, "R_SUB": 1})]:
+    write_harp(name, [(new_numbers.get(r, number), region_box(center), triangles) for r, (number, center, _) in regions.items() if r in new_numbers or r != "R_SUB"])
+
+# --- Streamlines with both ends in the background of harp_L2_bg.vtk: the first one is never in the brain, and the other leaves the background and comes back ---
+mask_paths = [[(18, 20, 0), (22, 20, 0)], [(18, 20, 0), (40, 20, 0), (22, 20, 0)]]
+header     = "mrtrix tracks\ndatatype: Float32LE\ncount: 2\nfile: . 80\nEND\n"
+write("harp_mask.tck", header.encode().ljust(80, b"\n") + b"".join(b"".join(struct.pack("<3f", *q) for q in path) + struct.pack("<3f", *[math.nan] * 3) for path in mask_paths)
+      + struct.pack("<3f", *[math.inf] * 3))
+write("harp_mask.int64", struct.pack("<4q", -1, 0, 1, 1))
+
+# --- Surface for track --harp, around the seed at 35,25,24 mm. White matter is split into left and right, and all the streamlines end in the left gray matter.
+#     So the streamlines that enter the right white matter have label -5, 0 (trj2), i.e. they are implausible, and the others have label 201, 201 ---
+def box_corners(lo, hi):
+    return [tuple(b if c > 0 else a for a, b, c in zip(lo, hi, p)) for p in corners]
+
+# Gray matter must be a single closed mesh. So its outer and inner surfaces are connected with a very thin tunnel on the +z side.
+shell  = box_corners((27, 17, 16), (43, 33, 32)) + box_corners((31, 21, 20), (39, 29, 28))                       # vertices  0- 7: outer,           8-15: inner
+shell += [(x, y, z) for z in (32, 28) for y in (24.99, 25.01) for x in (34.99, 35.01)]                           # vertices 16-19: tunnel (outer), 20-23: tunnel (inner)
+sides  = [t for t in triangles if min(t) < 4]                                                                    # all but the +z side
+around = [(0, 1), (1, 3), (3, 2), (2, 0)]
+tris   = sides + [tuple(8 + v for v in reversed(t)) for t in sides]
+for a, b in around:
+    tris += [(4 + a, 4 + b, 16 + b), (4 + a, 16 + b, 16 + a)]                                                    # +z side of the outer surface
+    tris += [(12 + b, 12 + a, 20 + b), (20 + b, 12 + a, 20 + a)]                                                 # +z side of the inner surface
+    tris += [(16 + a, 16 + b, 20 + b), (16 + a, 20 + b, 20 + a)]                                                 # tunnel
+left_wm, right_wm = box_corners((31, 21, 20), (35, 29, 28)), box_corners((35, 21, 20), (39, 29, 28))
+csf_box           = box_corners((60, 21, 20), (64, 29, 28))                                                      # CSF is far away
+write_harp("track_L2.vtk",   [(501, left_wm, triangles), (502, right_wm, triangles), (201, shell, tris), (6, csf_box, triangles)])
+
+# --- Surface that is not valid ---
+write_harp("harp_open.vtk",  [(501, left_wm, triangles[2:]), (502, right_wm, triangles), (201, shell, tris)])          # left white matter is not closed
+
+# --- Gray matter is inside the hole of the cerebrospinal fluid. The hole is a closed box that has flipped faces. ---
+def cube(half):
+    return box_corners((-half,) * 3, (half,) * 3)
+
+write_harp("harp_hole.vtk", [(6, cube(4) + cube(2), triangles + [tuple(8 + v for v in reversed(t)) for t in triangles]), (201, cube(1), triangles)])
+hole_paths = [[(-0.5, 0, 0), (0.5, 0, 0)], [(-0.5, 0, 0), (3, 0, 0), (0.5, 0, 0)]]                               # the first one stays in the gray matter, the other enters CSF
+header = "mrtrix tracks\ndatatype: Float32LE\ncount: 2\nfile: . 80\nEND\n"
+write("harp_hole.tck", header.encode().ljust(80, b"\n") + b"".join(b"".join(struct.pack("<3f", *q) for q in path) + struct.pack("<3f", *[math.nan] * 3) for path in hole_paths)
+      + struct.pack("<3f", *[math.inf] * 3))
+write("harp_hole.int64", struct.pack("<4q", 201, 201, -2, 0))
+
+# --- Images with the same boxes. Voxels are 2 mm, and the faces of the boxes are between the voxels ---
+def harp_voxels(level):
+    out = []
+    for z, y, x in ((z, y, x) for z in range(-23, 45, 2) for y in range(-43, 25, 2) for x in range(-23, 25, 2)):
+        inside = [label for label, center, _ in regions.values() if max(abs(p - c) for p, c in zip((x, y, z), center)) < 4]
+        out.append(harp_number(inside[0], level) if inside else 0)
+    return out
+
+write_nifti("harp_L1.nii.gz", [24, 34, 34], "i", harp_voxels(1), origin=(-23, -43, -23))
+write_nifti("harp_L2.nii.gz", [24, 34, 34], "i", harp_voxels(2), origin=(-23, -43, -23))
+write_nifti("harp_unknown.nii.gz", [4, 4, 4], "i", [(0, 2, 41, 1001)[n % 4] for n in range(64)])                    # like a Freesurfer segmentation
+
+# --- Same regions as track_L2.vtk in an image. Voxels are 2 mm, and the first one is at 26,16,15 mm ---
+def track_label(x, y, z):
+    if 60 < x < 64:                                                   return 6 if (21 < y < 29 and 20 < z < 28) else 0
+    if not (27 < x < 43 and 17 < y < 33 and 16 < z < 32):             return 0
+    if not (31 < x < 39 and 21 < y < 29 and 20 < z < 28):             return 201
+    return 501 if x < 35 else 502
+
+write_nifti("track_L2.nii.gz", [20, 10, 10], "i", [track_label(26 + 2 * i, 16 + 2 * j, 15 + 2 * k) for k in range(10) for j in range(10) for i in range(20)], origin=(26, 16, 15))
+
+# --- Labels at level 1. Streamlines that are implausible at level 2 are plausible here ---
+write("harp_L1.int64",        struct.pack("<22q", 2, 2, 2, 2, 3, 3, 2, 4, 4, 4, 2, 2, 2, 2, 4, 4, -2, -3, -2, 0, -3, 0))
+write("harp_L1_coarse.int32", struct.pack("<11i", *[1] * 8 + [-1] * 3))
+
+# --- Freesurfer segmentation for prepHarp. Labels change along x, and voxel centers are at 0, 1, 2 ... mm ---
+aseg = [0, 1001, 2, 251, 255, 41, 2001, 16, 4, 10]
+os.makedirs(os.path.join(out_dir, "fs_aseg", "mri"), exist_ok=True)
+mgh  = struct.pack(">7ih15f", 1, len(aseg), 4, 4, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, len(aseg) / 2, 2, 2)      # int32, 1 mm isotropic voxels
+write("fs_aseg/mri/aparc+aseg.mgz", gzip.compress(mgh.ljust(284, b"\0") + struct.pack(">%di" % (16 * len(aseg)), *(aseg * 16)), mtime=0))
+write_harp("abnormality.vtk", [(7, box_corners((1.5, -1, -1), (7.5, 5, 5)), triangles)])                       # voxels 2-7
+
+# --- Two images with the same name, but different values and extensions ---
+write_nifti("twin.nii.gz", [4, 4, 4], "f", [1.0] * 64)
+write_nifti("twin_2.nii.gz", [4, 4, 4], "f", [2.0] * 64)
+with gzip.open(os.path.join(out_dir, "twin_2.nii.gz"), "rb") as f:
+    write("twin.nii", f.read())
 
 # --- Images for the image commands ---
 write_nifti("img_u8.nii.gz", [10, 8, 6], "B", [n % 200 + 1 for n in range(480)])        # values are between 1 and 200

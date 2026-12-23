@@ -245,3 +245,62 @@ bool makeVertexMask(NIBR::Surface& surf, const std::string& mask_fname, const st
 
     return true;
 }
+
+bool readAbnormality(NIBR::Surface& surf, const std::string& fname, float faceArea)
+{
+    std::string ext = getFileExtension(fname);
+    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+
+    if (ext != "vtk" && ext != "gii" && ext != "nii" && ext != "nii.gz") {
+        disp(MSG_ERROR,"Unsupported file format for abnormality: %s (only vtk/gii/nii/nii.gz are supported)", fname.c_str());
+        return false;
+    }
+
+    if (ext == "vtk" || ext == "gii") {
+        surf = NIBR::Surface(fname);
+        if (!surf.readMesh()) {
+            disp(MSG_ERROR,"Failed to load abnormality surface: %s", fname.c_str());
+            return false;
+        }
+        disp(MSG_DETAIL,"Loaded abnormality surface: %s", fname.c_str());
+        return true;
+    }
+
+    // Load image and convert to surface
+    NIBR::Image<float> img(fname);
+
+    if (!img.read()) {
+        disp(MSG_ERROR,"Failed to load abnormality image: %s", fname.c_str());
+        return false;
+    }
+
+    auto [isBinaryMask, bg, label] = isBinary(&img);
+
+    if (isBinaryMask) {
+        // Binary mask
+        disp(MSG_DETAIL,"Abnormality image %s is detected as a binary mask.", fname.c_str());
+        surf = label2surface(img,label,faceArea);
+    } else {
+        // Partial volume fraction image
+        disp(MSG_DETAIL,"Abnormality image %s is detected as a partial volume fraction image.", fname.c_str());
+        auto [minVal, maxVal] = imgMinMax(&img);
+        if (minVal < 0.0f || maxVal > 1.0f) {
+            disp(MSG_ERROR,"Abnormality image %s contains values outside the range [0, 1].", fname.c_str());
+            return false;
+        }
+        if (!isosurface(&img,EPS6,&surf)) {
+            disp(MSG_ERROR, "Failed to generate surface");
+            return false;
+        }
+
+        if (surf.nv > 0) surf = surfSmooth(surf,2);
+        if (faceArea != 0) {
+            if (surf.nv > 0) surf.calcArea();
+            if (surf.nv > 0) surf = surfRemesh(surf,surf.area/faceArea*0.5f,1,0);
+        }
+        if (surf.nv > 0) surf = surfMakeItSingleClosed(surf);
+    }
+
+    disp(MSG_DETAIL,"Converted abnormality image to surface: %s", fname.c_str());
+    return true;
+}

@@ -519,7 +519,7 @@ echo "=========="
 echo "===Test 31: Display help of all commands (there should be one usage line for each command)"
 echo "=========="
 echo
-for command in addColor convert diff dMRI fieldExport fieldImport fieldRemove filter harp image info merge prepSuperpeaks prepXact purifibre resample select surface track track2img track2surf transform; do
+for command in addColor convert diff dMRI fieldExport fieldImport fieldRemove filter harp image info merge prepHarp prepSuperpeaks purifibre resample select surface track track2img track2surf transform; do
   run_trekker $command | grep "Usage:"
 done
 
@@ -1307,17 +1307,16 @@ python3 check_output.py missing "$out_dir/ps_bad.nii.gz"
 echo
 echo
 echo "=========="
-echo "===Test 63: prepXact with missing Freesurfer files"
+echo "===Test 63: prepHarp with missing Freesurfer files"
 echo "=========="
 echo
 echo "--- aparc+aseg.mgz is missing ---"
-python3 check_output.py message "aparc+aseg.mgz was not found" "$trekker" prepXact "$out_dir/inputs" "$out_dir/px_bad.vtk" --out_l_wm "$out_dir/px_bad_l_wm.vtk"
+python3 check_output.py message "aparc+aseg.mgz was not found" "$trekker" prepHarp "$out_dir/inputs" "$out_dir/ph_missing.vtk"
 echo "--- Cortical surfaces are missing ---"
-python3 check_output.py message "lh.pial was not found" "$trekker" prepXact "$out_dir/inputs/fs" "$out_dir/px_bad.vtk" --out_l_wm "$out_dir/px_bad_l_wm.vtk"
-python3 check_output.py message "rh.aparc.annot was not found" "$trekker" prepXact "$out_dir/inputs/fs" "$out_dir/px_bad.vtk" --out_l_wm "$out_dir/px_bad_l_wm.vtk"
+python3 check_output.py message "lh.pial was not found" "$trekker" prepHarp "$out_dir/inputs/fs" "$out_dir/ph_missing.vtk"
+python3 check_output.py message "rh.aparc.annot was not found" "$trekker" prepHarp "$out_dir/inputs/fs" "$out_dir/ph_missing.vtk"
 echo "--- Nothing is written ---"
-python3 check_output.py missing "$out_dir/px_bad.vtk"
-python3 check_output.py missing "$out_dir/px_bad_l_wm.vtk"
+python3 check_output.py missing "$out_dir/ph_missing.vtk"
 
 echo
 echo
@@ -1723,6 +1722,268 @@ python3 check_output.py message "Required file not found" "$trekker" prepSuperpe
 python3 check_output.py message "requires --inp_pial" "$trekker" prepSuperpeaks --extendToGM --inp_surface "$out_dir/inputs/fs_pial/surf/lh.white" --inp_ref_image "$out_dir/inputs/fs_pial/mri/orig.mgz" --inp_labels "$out_dir/inputs/fs_pial/label/lh.cortex.label" --out_labels "$out_dir/gm_bad.nii.gz"
 python3 check_output.py message "requires at least one of" "$trekker" prepSuperpeaks "$out_dir/inputs/fs_pial" --extendToGM --out_dist "$out_dir/gm_bad.nii.gz"
 python3 check_output.py missing "$out_dir/gm_bad.nii.gz"
+echo
+echo
+echo "=========="
+echo "===Test 80: harp"
+echo "=========="
+echo
+echo "--- Expected labels and counts ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_L2.vtk" "$out_dir/harp.int64" --out_coarse_labels "$out_dir/harp_coarse.int32" --out_counts "$out_dir/harp.csv"
+python3 check_output.py same "$out_dir/harp.int64" "$out_dir/inputs/harp_labels.int64"
+python3 check_output.py same "$out_dir/harp_coarse.int32" "$out_dir/inputs/harp_coarse.int32"
+python3 check_output.py contains "$out_dir/harp.csv" "-13,0,trj10,1"
+python3 check_output.py contains "$out_dir/harp.csv" "Total number of analyzed streamlines,11"
+python3 check_output.py contains "$out_dir/harp.csv" "L1 implausible,3"
+python3 check_output.py contains "$out_dir/harp.csv" "L1 plausible,8"
+python3 check_output.py contains "$out_dir/harp.csv" "L2 implausible,3"
+python3 check_output.py contains "$out_dir/harp.csv" "L2 plausible,5"
+python3 check_output.py contains "$out_dir/harp.csv" "-2,-3,CSF+END,1"
+python3 check_output.py contains "$out_dir/harp.csv" "4,203,CER_GM___BS,1"
+python3 check_output.py contains "$out_dir/harp.csv" ",Breaks rule 3 (END),2"
+echo "--- Labels can be used with the select command ---"
+python3 check_output.py runs "$trekker" select "$out_dir/inputs/harp.tck" "$out_dir/harp_sel.tck" --label "$out_dir/harp.int64,-4,0,201,201,-3,-2"
+python3 check_output.py count "$trekker" "$out_dir/harp_sel.tck" 3
+python3 check_output.py runs "$trekker" select "$out_dir/inputs/harp.tck" "$out_dir/harp_sel2.tck" --label "$out_dir/harp_coarse.int32,2"
+python3 check_output.py count "$trekker" "$out_dir/harp_sel2.tck" 5
+python3 check_output.py message "Label file size does not match" "$trekker" select "$out_dir/inputs/harp.tck" "$out_dir/harp_bad.tck" --label "$out_dir/inputs/labels.uint16,3"
+python3 check_output.py message "Each label in this file has two numbers" "$trekker" select "$out_dir/inputs/harp.tck" "$out_dir/harp_bad.tck" --label "$out_dir/harp.int64,4"
+echo "--- Left subcortex has an abnormality, and right subcortex is missing. The streamline between them is still plausible ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_L2_abn.vtk" "$out_dir/harp_abn.int64" --out_counts "$out_dir/harp_abn.csv"
+python3 check_output.py contains "$out_dir/harp_abn.csv" "7,99999,ABN___UNKNOWN,1"
+python3 check_output.py contains "$out_dir/harp_abn.csv" ",L2 plausible,5"
+echo "--- Streamlines can end in the background ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_L2_bg.vtk" "$out_dir/harp_bg.int64" --out_counts "$out_dir/harp_bg.csv"
+python3 check_output.py contains "$out_dir/harp_bg.csv" "1,7,ABN___BG,1"
+python3 check_output.py contains "$out_dir/harp_bg.csv" ",L2 plausible,5"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2_bg.vtk" -o "$out_dir/harp_cranial.tck" --cranial
+python3 check_output.py count "$trekker" "$out_dir/harp_cranial.tck" 1 2
+echo "--- Streamlines that are never in the brain are implausible ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp_mask.tck" "$out_dir/inputs/harp_L2_bg.vtk" "$out_dir/harp_mask.int64"
+python3 check_output.py same "$out_dir/harp_mask.int64" "$out_dir/inputs/harp_mask.int64"
+echo "--- Surface without the harp field ---"
+python3 check_output.py message "must have an integer field" "$trekker" harp "$out_dir/inputs/harp.tck" "$test_data_dir/L_LGN.vtk" "$out_dir/harp_bad.int64"
+python3 check_output.py missing "$out_dir/harp_bad.int64"
+echo
+echo
+echo "=========="
+echo "===Test 81: filter --harp"
+echo "=========="
+echo
+echo "--- Three streamlines can be cropped to end in the regions, with HARP labels 30100302, 400004 and -13. The last one is implausible ---"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_keepall.tck" --harp_keep all
+python3 check_output.py count "$trekker" "$out_dir/fh_keepall.tck" 3
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_harp.tck" --saveDiscarded "$out_dir/fh_disc.tck"
+python3 check_output.py count "$trekker" "$out_dir/fh_harp.tck" 2
+python3 check_output.py count "$trekker" "$out_dir/fh_disc.tck" 9
+echo "--- The report has the HARP rules, also for the streamlines that are discarded by the pathway rules of HARP ---"
+python3 check_output.py prints "rule 3 (END)" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_report.tck" --force
+python3 check_output.py prints "rule 13 (trj10)" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_report.tck" --force
+echo "--- All the remaining streamlines are plausible ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/fh_harp.tck" "$out_dir/inputs/harp_L2.vtk" "$out_dir/fh_harp.int64" --out_counts "$out_dir/fh_harp.csv"
+python3 check_output.py contains "$out_dir/fh_harp.csv" "L2 plausible,2"
+echo "--- Selected connections and rules ---"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_trj10.tck" --harp_keep trj10
+python3 check_output.py count "$trekker" "$out_dir/fh_trj10.tck" 1
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_sub_trj10.tck" --harp_keep SUB-SUB,trj10
+python3 check_output.py count "$trekker" "$out_dir/fh_sub_trj10.tck" 2
+echo "--- Maximum number of streamlines is for those that are kept by HARP ---"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_max.tck" --maxOut 1
+python3 check_output.py count "$trekker" "$out_dir/fh_max.tck" 1
+echo "--- Six streamlines can be cropped to end in the regions, and three of them are implausible at level 2 ---"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp_shifted.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_L2s.tck"
+python3 check_output.py count "$trekker" "$out_dir/fh_L2s.tck" 3
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp_shifted.tck" --harp "$out_dir/inputs/harp_L2.nii.gz" -o "$out_dir/fh_L2i.tck"
+python3 check_output.py count "$trekker" "$out_dir/fh_L2i.tck" 3
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp_shifted.tck" --harp "$out_dir/inputs/harp_L1.vtk" -o "$out_dir/fh_L1s.tck"
+python3 check_output.py count "$trekker" "$out_dir/fh_L1s.tck" 6
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp_shifted.tck" --harp "$out_dir/inputs/harp_L1.nii.gz" -o "$out_dir/fh_L1i.tck"
+python3 check_output.py count "$trekker" "$out_dir/fh_L1i.tck" 6
+python3 check_output.py runs "$trekker" harp "$out_dir/fh_L2i.tck" "$out_dir/inputs/harp_L2.nii.gz" "$out_dir/fh_L2i.int64" --out_counts "$out_dir/fh_L2i.csv"
+python3 check_output.py contains "$out_dir/fh_L2i.csv" "L2 plausible,3"
+echo "--- Seeds are allowed in all regions ---"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2_bg.vtk" -o "$out_dir/fh_all.tck" --intracortical --cranial
+echo "--- Errors ---"
+python3 check_output.py message "requires --harp" "$trekker" filter "$out_dir/inputs/harp.tck" -o "$out_dir/fh_bad.tck" --harp_keep trj1
+python3 check_output.py message "Unknown HARP class" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_bad.tck" --harp_keep LN_GM-LN_GM,trj99
+python3 check_output.py message "Invalid sphere" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_bad.tck" -p discard_if_enters 1,2,x,4
+python3 check_output.py message "It must be created with prepHarp" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_otherField.vtk" -o "$out_dir/fh_bad.tck"
+python3 check_output.py message "cannot be used together" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" --seed 0,0,0,5 -o "$out_dir/fh_bad.tck"
+python3 check_output.py message "requires --harp" "$trekker" filter "$out_dir/inputs/harp.tck" -o "$out_dir/fh_bad.tck" --cranial
+python3 check_output.py message "does not have this region: BG" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.nii.gz" -o "$out_dir/fh_bad.tck" --cranial
+python3 check_output.py message "does not have this region: ABN" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_L2.vtk" -o "$out_dir/fh_bad.tck" --abnormality_deadend
+python3 check_output.py missing "$out_dir/fh_bad.tck"
+echo
+echo
+echo "=========="
+echo "===Test 82: track --harp"
+echo "=========="
+echo
+echo "--- Some of the streamlines are implausible when all of them are kept ---"
+python3 check_output.py runs "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_none.tck" --harp_keep all
+python3 check_output.py count "$trekker" "$out_dir/th_none.tck" 200
+python3 check_output.py runs "$trekker" harp "$out_dir/th_none.tck" "$out_dir/inputs/track_L2.vtk" "$out_dir/th_none.int64" --out_counts "$out_dir/th_none.csv"
+python3 check_output.py contains "$out_dir/th_none.csv" "Breaks rule 2 (CSF),0"
+echo "--- Only the plausible streamlines are kept, and seed_count is the number of these ---"
+python3 check_output.py runs "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_harp.tck"
+python3 check_output.py count "$trekker" "$out_dir/th_harp.tck" 200
+python3 check_output.py runs "$trekker" harp "$out_dir/th_harp.tck" "$out_dir/inputs/track_L2.vtk" "$out_dir/th_harp.int64" --out_counts "$out_dir/th_harp.csv"
+python3 check_output.py contains "$out_dir/th_harp.csv" "L2 plausible,200"
+python3 check_output.py contains "$out_dir/th_harp.json" "Discarded by HARP L1"
+python3 check_output.py contains "$out_dir/th_harp.json" "Discarded by HARP L2"
+python3 check_output.py contains "$out_dir/th_harp.json" "Discarded by HARP L8"
+python3 check_output.py contains "$out_dir/th_harp.json" "Discarded by HARP unkeep\": 0"
+python3 check_output.py contains "$out_dir/th_harp.json" "Required region not found\": 0"
+python3 check_output.py contains "$out_dir/th_harp.json" "Reached discard region\": 0"
+python3 check_output.py contains "$out_dir/th_harp.json" "Rule 3 (END)"
+python3 check_output.py contains "$out_dir/th_harp.json" "Rule 5 (trj2)"
+echo "--- Selected connections and rules ---"
+python3 check_output.py runs "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_trj2.tck" --harp_keep trj2
+python3 check_output.py count "$trekker" "$out_dir/th_trj2.tck" 200
+python3 check_output.py runs "$trekker" harp "$out_dir/th_trj2.tck" "$out_dir/inputs/track_L2.vtk" "$out_dir/th_trj2.int64" --out_counts "$out_dir/th_trj2.csv"
+python3 check_output.py contains "$out_dir/th_trj2.csv" "-5,0,trj2,200"
+echo "--- The segmentation can also be an image ---"
+python3 check_output.py runs "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.nii.gz" --seed_count 200 -o "$out_dir/th_img.tck"
+python3 check_output.py count "$trekker" "$out_dir/th_img.tck" 200
+python3 check_output.py runs "$trekker" harp "$out_dir/th_img.tck" "$out_dir/inputs/track_L2.nii.gz" "$out_dir/th_img.int64" --out_counts "$out_dir/th_img.csv"
+python3 check_output.py contains "$out_dir/th_img.csv" "201,201,LN_GM___LN_GM,200"
+echo "--- Tracking within the gray matter ---"
+python3 check_output.py runs "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_gm.tck" --intracortical
+python3 check_output.py count "$trekker" "$out_dir/th_gm.tck" 200
+python3 check_output.py contains "$out_dir/th_gm.json" 'intracortical": "ON"'
+echo "--- Errors ---"
+python3 check_output.py message "requires --harp" "$trekker" track "$test_data_dir/FOD.nii.gz" --seed 35,25,24,2 --seed_count 200 -o "$out_dir/th_bad.tck" --harp_keep trj1
+python3 check_output.py message "Unknown HARP class" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_bad.tck" --harp_keep LN_GM-LN_GM,trj99
+python3 check_output.py message "requires --harp" "$trekker" track "$test_data_dir/FOD.nii.gz" --seed 35,25,24,2 --seed_count 200 -o "$out_dir/th_bad.tck" --intracortical
+python3 check_output.py message "does not have this region: BG" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_bad.tck" --cranial
+python3 check_output.py message "does not have this region: SUB" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.nii.gz" --seed_count 200 -o "$out_dir/th_bad.tck" --subcortical_deadend
+python3 check_output.py message "does not have this region: ABN" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/track_L2.vtk" --seed_count 200 -o "$out_dir/th_bad.tck" --abnormality_deadend
+python3 check_output.py message "It must be created with prepHarp" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/harp_otherField.vtk" --seed_count 200 -o "$out_dir/th_bad.tck"
+python3 check_output.py missing "$out_dir/th_bad.tck"
+echo
+echo
+echo "=========="
+echo "===Test 83: Validation of HARP files"
+echo "=========="
+echo
+echo "--- Missing file ---"
+python3 check_output.py message "File does not exist" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/no_such_harp.vtk" --seed_count 10 -o "$out_dir/xv_track.tck"
+python3 check_output.py message "File does not exist" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/no_such_harp.vtk" -o "$out_dir/xv_filter.tck"
+python3 check_output.py message "File does not exist" "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/no_such_harp.vtk" "$out_dir/xv_harp.int64"
+echo "--- No labels ---"
+python3 check_output.py message "must have an integer field" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$test_data_dir/L_LGN.vtk" --seed_count 10 -o "$out_dir/xv_track.tck"
+python3 check_output.py message "must have an integer field" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$test_data_dir/L_LGN.vtk" -o "$out_dir/xv_filter.tck"
+python3 check_output.py message "must have an integer field" "$trekker" harp "$out_dir/inputs/harp.tck" "$test_data_dir/L_LGN.vtk" "$out_dir/xv_harp.int64"
+echo "--- A region is not closed ---"
+python3 check_output.py message "LN_WM is not closed" "$trekker" track "$test_data_dir/FOD.nii.gz" --harp "$out_dir/inputs/harp_open.vtk" --seed_count 10 -o "$out_dir/xv_track.tck"
+python3 check_output.py message "LN_WM is not closed" "$trekker" filter "$out_dir/inputs/harp.tck" --harp "$out_dir/inputs/harp_open.vtk" -o "$out_dir/xv_filter.tck"
+python3 check_output.py message "LN_WM is not closed" "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_open.vtk" "$out_dir/xv_harp.int64"
+python3 check_output.py missing "$out_dir/xv_track.tck"
+python3 check_output.py missing "$out_dir/xv_filter.tck"
+python3 check_output.py missing "$out_dir/xv_harp.int64"
+echo "--- A region can have holes, which are closed surfaces with flipped faces ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp_hole.tck" "$out_dir/inputs/harp_hole.vtk" "$out_dir/xv_hole.int64"
+python3 check_output.py same "$out_dir/xv_hole.int64" "$out_dir/inputs/harp_hole.int64"
+echo
+echo
+echo "=========="
+echo "===Test 84: prepHarp"
+echo "=========="
+echo
+echo "--- Level 2 image ---"
+python3 check_output.py runs "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_L2.nii.gz" --type image --level 2
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 0 1 1 0 1
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 1 1 1 0 201
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 2 1 1 0 501
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 3 1 1 0 501
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 4 1 1 0 502
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 5 1 1 0 502
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 6 1 1 0 202
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 7 1 1 0 4
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 8 1 1 0 6
+python3 check_output.py voxel "$out_dir/ph_L2.nii.gz" 9 1 1 0 301
+echo "--- Level 1 image ---"
+python3 check_output.py runs "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_L1.nii.gz" --type image --level 1
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 0 1 1 0 1
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 1 1 1 0 2
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 2 1 1 0 5
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 3 1 1 0 5
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 4 1 1 0 5
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 5 1 1 0 5
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 6 1 1 0 2
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 7 1 1 0 4
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 8 1 1 0 6
+python3 check_output.py voxel "$out_dir/ph_L1.nii.gz" 9 1 1 0 3
+echo "--- Default level is 2 ---"
+python3 check_output.py runs "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_default.nii.gz" --type image
+python3 check_output.py same "$out_dir/ph_default.nii.gz" "$out_dir/ph_L2.nii.gz"
+echo "--- Abnormality does not replace gray matter and brain stem ---"
+python3 check_output.py runs "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_abn.nii.gz" --type image --abnormality "$out_dir/inputs/abnormality.vtk"
+python3 check_output.py voxel "$out_dir/ph_abn.nii.gz" 1 1 1 0 201
+python3 check_output.py voxel "$out_dir/ph_abn.nii.gz" 2 1 1 0 7
+python3 check_output.py voxel "$out_dir/ph_abn.nii.gz" 5 1 1 0 7
+python3 check_output.py voxel "$out_dir/ph_abn.nii.gz" 6 1 1 0 202
+python3 check_output.py voxel "$out_dir/ph_abn.nii.gz" 7 1 1 0 4
+python3 check_output.py voxel "$out_dir/ph_abn.nii.gz" 8 1 1 0 6
+echo "--- Errors ---"
+python3 check_output.py message "lh.pial was not found" "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_bad.vtk"
+python3 check_output.py message "only vtk is supported" "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_bad.nii.gz"
+python3 check_output.py message "only nii/nii.gz are supported" "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_bad.vtk" --type image
+python3 check_output.py message "can only be used with --type surface" "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_bad.nii.gz" --type image --faceArea 1
+python3 check_output.py message "--level" "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/ph_bad.nii.gz" --type image --level 3
+python3 check_output.py message "aparc+aseg.mgz was not found" "$trekker" prepHarp "$out_dir/inputs" "$out_dir/ph_bad.nii.gz" --type image
+python3 check_output.py missing "$out_dir/ph_bad.nii.gz"
+python3 check_output.py missing "$out_dir/ph_bad.vtk"
+echo
+echo
+echo "=========="
+echo "===Test 85: harp with surfaces and images"
+echo "=========="
+echo
+echo "--- Surface and image, level 1 ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_L1.vtk" "$out_dir/hl_L1s.int64" --out_coarse_labels "$out_dir/hl_L1s.int32" --out_counts "$out_dir/hl_L1s.csv"
+python3 check_output.py same "$out_dir/hl_L1s.int64" "$out_dir/inputs/harp_L1.int64"
+python3 check_output.py same "$out_dir/hl_L1s.int32" "$out_dir/inputs/harp_L1_coarse.int32"
+python3 check_output.py contains "$out_dir/hl_L1s.csv" "L1 plausible,8"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_L1.nii.gz" "$out_dir/hl_L1i.int64" --out_coarse_labels "$out_dir/hl_L1i.int32"
+python3 check_output.py same "$out_dir/hl_L1i.int64" "$out_dir/inputs/harp_L1.int64"
+python3 check_output.py same "$out_dir/hl_L1i.int32" "$out_dir/inputs/harp_L1_coarse.int32"
+echo "--- Image, level 2. Test 80 has the surface ---"
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_L2.nii.gz" "$out_dir/hl_L2i.int64" --out_coarse_labels "$out_dir/hl_L2i.int32"
+python3 check_output.py same "$out_dir/hl_L2i.int64" "$out_dir/inputs/harp_labels.int64"
+python3 check_output.py same "$out_dir/hl_L2i.int32" "$out_dir/inputs/harp_coarse.int32"
+echo "--- Outputs of prepHarp can be used directly ---"
+python3 check_output.py runs "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/hl_fs_L1.nii.gz" --type image --level 1
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/hl_fs_L1.nii.gz" "$out_dir/hl_fs_L1.int64"
+python3 check_output.py runs "$trekker" prepHarp "$out_dir/inputs/fs_aseg" "$out_dir/hl_fs_L2.nii.gz" --type image --level 2
+python3 check_output.py runs "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/hl_fs_L2.nii.gz" "$out_dir/hl_fs_L2.int64"
+echo "--- Other files can not be used ---"
+python3 check_output.py message "It must be created with prepHarp" "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_otherField.vtk" "$out_dir/hl_bad.int64"
+python3 check_output.py message "Label 41 is not for any HARP region" "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/harp_unknown.nii.gz" "$out_dir/hl_bad.int64"
+python3 check_output.py message "must be a .vtk, .nii or .nii.gz file" "$trekker" harp "$out_dir/inputs/harp.tck" "$out_dir/inputs/fs_aseg/mri/aparc+aseg.mgz" "$out_dir/hl_bad.int64"
+python3 check_output.py missing "$out_dir/hl_bad.int64"
+echo
+echo
+echo "=========="
+echo "===Test 86: images with the same name (.nii and .nii.gz)"
+echo "=========="
+echo
+echo "--- Each file is read with its own values ---"
+python3 check_output.py runs "$trekker" image math "$out_dir/inputs/twin.nii.gz" add 10 -o "$out_dir/twin_gz.nii.gz"
+python3 check_output.py voxel "$out_dir/twin_gz.nii.gz" 1 1 1 0 11
+python3 check_output.py runs "$trekker" image math "$out_dir/inputs/twin.nii" add 10 -o "$out_dir/twin_nii.nii.gz"
+python3 check_output.py voxel "$out_dir/twin_nii.nii.gz" 1 1 1 0 12
+echo
+echo
+echo "=========="
+echo "===Test 87: attempts of --seed_trials with --oneSided"
+echo "=========="
+echo
+echo "--- Seeds between the two regions can not satisfy both rules, so some streamlines need another attempt ---"
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/lines.tck" -o "$out_dir/st_1.tck" --seed_trials 1 --seed 5,0,0,4.9 --oneSided -p require_entry 3,0,0,0.6 -p require_entry 7,0,0,0.6
+python3 check_output.py count "$trekker" "$out_dir/st_1.tck" 60 190
+python3 check_output.py runs "$trekker" filter "$out_dir/inputs/lines.tck" -o "$out_dir/st_50.tck" --seed_trials 50 --seed 5,0,0,4.9 --oneSided -p require_entry 3,0,0,0.6 -p require_entry 7,0,0,0.6
+python3 check_output.py count "$trekker" "$out_dir/st_50.tck" 200
 echo
 echo
 echo "=========="

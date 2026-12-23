@@ -186,7 +186,7 @@ The values are independent for each parameter, e.g., step size does not change w
 
 .. note::
 
-   When ``--xact`` is used, Trekker ignores ``--seed``, ``--seed_surf_faceDensity``, ``--seed_surf_vertDensity``, ``--seed_surf_fieldDensity`` and ``--seed_surf_useSurfNorm`` options, since seeding is internally handled by xact.
+   When ``--harp`` is used, Trekker ignores ``--seed``, ``--seed_surf_faceDensity``, ``--seed_surf_vertDensity``, ``--seed_surf_fieldDensity`` and ``--seed_surf_useSurfNorm`` options, since the seeds are in the regions of the segmentation.
 
 .. raw:: html
 
@@ -252,7 +252,7 @@ The values are independent for each parameter, e.g., step size does not change w
 
     - Please check the documentation for `pathways <../guide/pathways.html>`__ for a detailed explanation.
 
-    - For XACT-specific pathway options, please refer to the `XACT guide <../guide/XACT.html>`__.
+    - For the anatomical constraints that are used with ``--harp``, please refer to the `guide for anatomical constraints <../guide/anatomicalConstraints.html>`__.
 
 .. raw:: html
 
@@ -286,26 +286,52 @@ The values are independent for each parameter, e.g., step size does not change w
            <td style="padding: 8px;">If enabled, all pathway requirements are going to be satisfied in the order that they are input to Trekker. All pathway options should be defined for pathway_A/pathway_B in order to use this option.</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">-x, --xact FILE</td>
-           <td style="padding: 8px;">Combined XACT surface mesh file created with prepXact (experimental).</td>
+           <td style="padding: 8px; font-weight: 500;">--harp FILE</td>
+           <td style="padding: 8px;">Whole-brain tractography using the anatomical segmentation created with <a href="../commands/prepHarp.html">prepHarp</a> (.vtk, .nii, .nii.gz). It is used for seeding, for stopping the streamlines, and for discarding the implausible ones using HARP. Seeding options are ignored.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--xact_intracortical</td>
-           <td style="padding: 8px;">Performs tractography also within the intracortical regions defined in the XACT file (l_gm + r_gm + cer_gm).</td>
+           <td style="padding: 8px; font-weight: 500;">--harp_keep CLASSES</td>
+           <td style="padding: 8px;">Selects which streamlines to keep. This is a comma separated list of connections and rules, e.g. <code>LN_GM-RN_GM,trj1</code>. Connections include the parts of the regions, e.g. <code>GM-BS</code> includes <code>LN_GM-BS</code>, and <code>ANY</code> or <code>UNKNOWN</code> can also be used as a region. Other options are <code>plausible</code>, <code>implausible</code> and <code>all</code>. See the <a href="../commands/harp.html">harp</a> command for the names. Default=plausible</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--xact_cranial</td>
-           <td style="padding: 8px;">Performs tractography also within the cranial region defined in the XACT file (bg).</td>
+           <td style="padding: 8px; font-weight: 500;">--intracortical</td>
+           <td style="padding: 8px;">Performs tractography also within gray matter (GM). Streamlines do not stop when they enter it, but before they exit it. Seeds can also be in this region. Requires <code>--harp</code>.</td>
        </tr>
        <tr style="background-color: #f2f2f2;">
-           <td style="padding: 8px; font-weight: 500;">--xact_subcortical_deadend</td>
-           <td style="padding: 8px;">Streamlines are truncated before they exit subcortical regions (l_sub + r_sub).</td>
+           <td style="padding: 8px; font-weight: 500;">--cranial</td>
+           <td style="padding: 8px;">Performs tractography also outside of the brain (BG), e.g. for cranial nerves. Streamlines do not stop when they enter it, but before they exit it. Seeds can also be in this region. Requires <code>--harp</code>.</td>
        </tr>
        <tr>
-           <td style="padding: 8px; font-weight: 500;">--xact_abnormality_deadend</td>
-           <td style="padding: 8px;">Streamlines are truncated before they exit abnormality regions (abn).</td>
+           <td style="padding: 8px; font-weight: 500;">--subcortical_deadend</td>
+           <td style="padding: 8px;">Streamlines stop before they exit subcortical gray matter (SUB). By default, they can pass through it. Requires <code>--harp</code>.</td>
+       </tr>
+       <tr style="background-color: #f2f2f2;">
+           <td style="padding: 8px; font-weight: 500;">--abnormality_deadend</td>
+           <td style="padding: 8px;">Streamlines stop before they exit abnormality (ABN). By default, they can pass through it. Requires <code>--harp</code>.</td>
        </tr>
    </table>
+
+With ``--harp``, streamlines that are discarded by HARP are not included in ``--seed_count``, so tracking continues until there are enough streamlines that are kept. The report and the .json file show how many were discarded because they are implausible at each HARP level (L1, L2, ...), and how many of them break each rule. Streamlines can break several rules, so the rules can add up to more than the level. Most of the streamlines that enter CSF (rule 2) or end in white matter (rule 3) are discarded before they are complete. Streamlines that are shorter than ``--minlength`` are usually counted only as too short. Streamlines that enter CSF or end in white matter are always discarded, so they are counted as "Reached discard region" and "Required region not found" if ``--harp_keep`` includes their rule. "Required region not found" also includes the streamlines with an end that is not in any region, e.g. in a gap between surfaces. Plausible streamlines that are not selected with ``--harp_keep`` are counted separately (unkeep):
+
+.. code-block:: bash
+
+    # Prepare the segmentation
+    ./trekker prepHarp freesurfer/subject harp_L2.vtk
+
+    # Compute 10000 plausible streamlines
+    ./trekker track FOD.nii.gz --output plausible.trx --seed_count 10000 --harp harp_L2.vtk
+
+    # Compute 10000 streamlines that connect the left and right gray matter
+    ./trekker track FOD.nii.gz --output commissural.trx --seed_count 10000 --harp harp_L2.vtk --harp_keep LN_GM-RN_GM
+
+    # Use only the anatomical constraints, without discarding the implausible streamlines
+    ./trekker track FOD.nii.gz --output all.trx --seed_count 10000 --harp harp_L2.vtk --harp_keep all
+
+``--intracortical``, ``--cranial``, ``--subcortical_deadend`` and ``--abnormality_deadend`` give an error if the segmentation does not have their region.
+
+.. note::
+
+    When the selected classes are rare, tracking can stop before ``--seed_count`` is reached, because no streamline is kept within the time set with ``--idleTimeLimit``.
 
 |
 

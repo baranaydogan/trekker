@@ -18,6 +18,9 @@ bool isSurfaceFile(const std::string& fname);
 // Reads a surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm). Fields are only read from .vtk files.
 bool readSurface(NIBR::Surface& surf, const std::string& fname, bool readFields = false);
 
+// Reads an abnormality for prepHarp, either from a surface mesh (.vtk, .gii) or from an image (.nii, .nii.gz). Images are converted to a surface.
+bool readAbnormality(NIBR::Surface& surf, const std::string& fname, float faceArea);
+
 // Checks if a Freesurfer .annot file has one value for each vertex of the surface
 bool ensureAnnotMatchesSurface(const std::string& annot_fname, const NIBR::Surface& surf);
 

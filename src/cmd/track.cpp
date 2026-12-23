@@ -3,35 +3,6 @@
 #include <fstream>
 #include <sstream>
 
-// Description of the labels (see prepXact) used in XACT for tractography:
-//
-// Common rules:
-//  1. seed:                 (Seeds are randomly generated in this region)  L_WM + R_WM + CER_WM + BS (includes I_BS)
-//  2. req_end_inside:       (Ends are allowed here)                        L_GM + R_GM + CER_GM + L_SUB + R_SUB + BS + ABN + BG (includes I_BS)
-//  3. discard_if_enters:    (No entry)                                     CSF
-//
-// Optional rules:
-//  1. XACT_TRACK_OPT_SEED_GM               (Default: OFF):  (Seeds are generated in cortex)              L_GM + R_GM + CER_GM
-//  2. XACT_TRACK_OPT_STOP_AFTER_ENTRY_GM   (Default: ON):   (Propagation stops immediately after entry)  L_GM + R_GM + CER_GM
-//  3. XACT_TRACK_OPT_STOP_BEFORE_EXIT_GM   (Default: OFF):  (Propagation stops right before exit)        L_GM + R_GM + CER_GM
-//  4. XACT_TRACK_OPT_SEED_BG               (Default: OFF):  (Seeds are generated in BG too)              BG
-//  5. XACT_TRACK_OPT_STOP_AFTER_ENTRY_BG   (Default: ON) :  (Propagation stops immediately after entry)  BG
-//  6. XACT_TRACK_OPT_STOP_BEFORE_EXIT_BG   (Default: OFF):  (Propagation stops right before exit)        BG
-//  7. XACT_TRACK_OPT_SEED_SUB              (Default: ON) :  (Seeds are generated in subcortex too)       L_SUB + R_SUB
-//  8. XACT_TRACK_OPT_STOP_AFTER_ENTRY_SUB  (Default: OFF):  (Propagation stops immediately after entry)  L_SUB + R_SUB
-//  9. XACT_TRACK_OPT_STOP_BEFORE_EXIT_SUB  (Default: OFF):  (Propagation stops right before exit)        L_SUB + R_SUB
-// 10. XACT_TRACK_OPT_SEED_ABN              (Default: ON):   (Seeds are generated in abnormality)         ABN
-// 11. XACT_TRACK_OPT_STOP_AFTER_ENTRY_ABN  (Default: OFF):  (Propagation stops immediately after entry)  ABN
-// 12. XACT_TRACK_OPT_STOP_BEFORE_EXIT_ABN  (Default: OFF):  (Propagation stops right before exit)        ABN
-//
-// Preset modes:
-//  1. XACT_INTRACORTICAL       = (XACT_TRACK_OPT_SEED_GM  | !XACT_TRACK_OPT_STOP_AFTER_ENTRY_GM  | XACT_TRACK_OPT_STOP_BEFORE_EXIT_GM )
-//  2. XACT_CRANIAL             = (XACT_TRACK_OPT_SEED_BG  | !XACT_TRACK_OPT_STOP_AFTER_ENTRY_BG  | XACT_TRACK_OPT_STOP_BEFORE_EXIT_BG )
-//  3. XACT_SUBCORTICAL_DEADEND = (XACT_TRACK_OPT_SEED_SUB | !XACT_TRACK_OPT_STOP_AFTER_ENTRY_SUB | XACT_TRACK_OPT_STOP_BEFORE_EXIT_SUB)
-//  4. XACT_ABNORMALITY_DEADEND = (XACT_TRACK_OPT_SEED_ABN | !XACT_TRACK_OPT_STOP_AFTER_ENTRY_ABN | XACT_TRACK_OPT_STOP_BEFORE_EXIT_ABN)
-//
-// Note: I_BS is a part of BS and is not currently used during tractography as a separate label.
-
 using namespace NIBR;
 
 namespace CMDARGS_TRACK
@@ -74,12 +45,15 @@ namespace CMDARGS_TRACK
     bool        skipSeed                = false;
     // bool        allowEdgeSeeds          = false;
 
-    // Xact options
-    std::string xact_fname               = "";
-    bool xact_intracortical              = false;
-    bool xact_cranial                    = false;
-    bool xact_subcortical_deadend        = false;
-    bool xact_abnormality_deadend        = false;
+    // HARP options
+    std::string harp_fname               = "";
+    std::string harp_keep                = "plausible";
+
+    // Tracking options (available when HARP segmentation is used)
+    bool intracortical                   = false;
+    bool cranial                         = false;
+    bool subcortical_deadend             = false;
+    bool abnormality_deadend             = false;
 
     // Seeding options
     std::vector<std::string> seedInp;
@@ -108,7 +82,7 @@ namespace CMDARGS_TRACK
     std::string writeStepSize       = "0";
     bool        ascii               = false;
     bool        saveSeedIndexField  = false;
-    
+
     // General options
     int numberOfThreads     =  0;
     std::string verbose     = "info";
@@ -259,7 +233,7 @@ void run_track()
 
     parseCommon(numberOfThreads,verbose);
 
-    std::vector<std::string> inp_files = {xact_fname, seed_surf_fieldDensity, superpeaks_fname, superbias_fname};
+    std::vector<std::string> inp_files = {harp_fname, seed_surf_fieldDensity, superpeaks_fname, superbias_fname};
     for (const auto& list : {fod, pathway, seedInp, seed_surf_faceDensity, seed_surf_vertDensity}) inp_files.insert(inp_files.end(), list.begin(), list.end());
     for (const auto& list : discardSeedInp) inp_files.insert(inp_files.end(), list.begin(), list.end());
 
@@ -285,6 +259,10 @@ void run_track()
             }
         }
     }
+
+    const bool useHarp = (harp_fname != "");
+
+    if (useHarp && !NIBR::Harp().setClassesToKeep(harp_keep)) return; // Checked here to give the error before the long preparations
 
     if (!parseForceOutput(out_fname,force,inp_files)) return;
 
@@ -354,24 +332,26 @@ void run_track()
     // =======================
 
     // =======================
-    // XACT
-    XactTrackOption                xact_opts = XACT_TRACK_OPT_UNSET;
-    if (xact_intracortical)        xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_INTRACORTICAL);
-    if (xact_cranial)              xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_CRANIAL);
-    if (xact_subcortical_deadend)  xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_SUBCORTICAL_DEADEND);
-    if (xact_abnormality_deadend)  xact_opts = static_cast<XactTrackOption>(xact_opts | XACT_ABNORMALITY_DEADEND);
+    // HARP
+    if (useHarp) {
+        disp(MSG_INFO, "Preparing HARP");
 
+        int options = 0;
+        if (intracortical)       options |= TRACK_INTRACORTICAL;
+        if (cranial)             options |= TRACK_CRANIAL;
+        if (subcortical_deadend) options |= TRACK_SUBCORTICAL_DEADEND;
+        if (abnormality_deadend) options |= TRACK_ABNORMALITY_DEADEND;
 
-    if (!trekker->pathway_xact(xact_fname,xact_opts)) return;
-    if (xact_fname != "") {
-        if (!seed_surf_faceDensity.empty())   disp(MSG_WARN,"xact will ignore --seed_surf_faceDensity option.");
-        if (!seed_surf_vertDensity.empty())   disp(MSG_WARN,"xact will ignore --seed_surf_vertDensity option.");
-        if (!seed_surf_fieldDensity.empty())  disp(MSG_WARN,"xact will ignore --seed_surf_fieldDensity option.");
-        if (*seed_surf_useSurfNorm_option)    disp(MSG_WARN,"xact will ignore --surf_useSurfNorm_option option.");
-        if (!seedInp.empty())                 disp(MSG_WARN,"xact will ignore --seed option.");
+        if (!trekker->pathway_harp(harp_fname, options)) return;    // Seeds, and where streamlines stop
+        if (!trekker->harp(harp_fname, harp_keep))       return;    // Discards the implausible streamlines
+
+        if (!seed_surf_faceDensity.empty())   disp(MSG_WARN,"--seed_surf_faceDensity is ignored when --harp is used.");
+        if (!seed_surf_vertDensity.empty())   disp(MSG_WARN,"--seed_surf_vertDensity is ignored when --harp is used.");
+        if (!seed_surf_fieldDensity.empty())  disp(MSG_WARN,"--seed_surf_fieldDensity is ignored when --harp is used.");
+        if (*seed_surf_useSurfNorm_option)    disp(MSG_WARN,"--seed_surf_useSurfNorm is ignored when --harp is used.");
+        if (!seedInp.empty())                 disp(MSG_WARN,"--seed is ignored when --harp is used.");
     }
     // =======================
-
 
 
     // =======================
@@ -395,14 +375,14 @@ void run_track()
         trekker->seed_surface_density_fileDataType(seed_surf_vertDensity[1]);
     }
 
-    if (xact_fname == "") trekker->seed_surface_fieldDensity(seed_surf_fieldDensity);
-    if ((xact_fname == "") && (*seed_surf_useSurfNorm_option))    trekker->seed_surface_useNormForDir(seed_surf_useSurfNorm);
+    if (!useHarp) trekker->seed_surface_fieldDensity(seed_surf_fieldDensity);
+    if (!useHarp && (*seed_surf_useSurfNorm_option))    trekker->seed_surface_useNormForDir(seed_surf_useSurfNorm);
 
     if (*seedCount_option)   trekker->seed_count  (seedCount  );
     if (*seedDensity_option) trekker->seed_density(seedDensity);
     if (*seedTrials_option)  trekker->seed_trials (seedTrials );
 
-    if ((xact_fname == "") && !trekker->pathway_addSeed(seedInp)) {
+    if (!useHarp && !trekker->pathway_addSeed(seedInp)) {
         disp(MSG_ERROR, seedInp.empty() ? "Missing seed." : "Can't set the seed.");
         return;
     }
@@ -495,7 +475,16 @@ void run_track()
                      logger.log_discard_REQUIRED_ROI_ORDER_NOT_MET +
                      logger.log_discard_CANT_MEET_STOP_CONDITION +
                      logger.log_discard_ENDED_INSIDE_DISCARD_ROI +
-                     logger.log_discard_REACHED_TIME_LIMIT;
+                     logger.log_discard_REACHED_TIME_LIMIT +
+                     logger.log_discard_HARP_L1 +
+                     logger.log_discard_HARP_L2 +
+                     logger.log_discard_HARP_L3 +
+                     logger.log_discard_HARP_L4 +
+                     logger.log_discard_HARP_L5 +
+                     logger.log_discard_HARP_L6 +
+                     logger.log_discard_HARP_L7 +
+                     logger.log_discard_HARP_L8 +
+                     logger.log_discard_HARP_UNKEEP;
 
     size_t fail = logger.log_failed_UNKNOWN_REASON +
                   logger.log_failed_BY_THE_ALGORITHM_AT_INITIALIZATION +
@@ -615,14 +604,15 @@ void run_track()
         writeOnOff ("    \"skipSeed\": ",     TRACKER::getPathway().skipSeedROI); json_file << ",\n";
         writeOnOff ("    \"inOrder\": ",      TRACKER::getPathway().satisfy_requirements_in_order == NIBR::RequirementOrder::IN_ORDER); json_file << ",\n";
 
-        if (xact_fname != "") {
-            json_file << "    \"xact\": \"" << xact_fname << "\",\n";
-            writeOnOff ("    \"xact_intracortical\": ", xact_intracortical); json_file << ",\n";
-            writeOnOff ("    \"xact_cranial\": ", xact_cranial); json_file << ",\n";
-            writeOnOff ("    \"xact_subcortical_deadend\": ", xact_subcortical_deadend); json_file << ",\n";
-            writeOnOff ("    \"xact_abnormality_deadend\": ", xact_abnormality_deadend); json_file << ",\n";
+        if (useHarp) {
+            json_file << "    \"harp\": \"" << harp_fname << "\",\n";
+            json_file << "    \"harp_keep\": \"" << TRACKER::getHarp().getClassesToKeep() << "\",\n";
+            writeOnOff ("    \"intracortical\": ",       intracortical);       json_file << ",\n";
+            writeOnOff ("    \"cranial\": ",             cranial);             json_file << ",\n";
+            writeOnOff ("    \"subcortical_deadend\": ", subcortical_deadend); json_file << ",\n";
+            writeOnOff ("    \"abnormality_deadend\": ", abnormality_deadend); json_file << ",\n";
         } else {
-             json_file << "    \"xact\": \"OFF\",\n";
+            json_file << "    \"harp\": \"OFF\",\n";
         }
 
         json_file << "    \"Rules\": [\n";
@@ -695,8 +685,29 @@ void run_track()
         json_file << "    \"Required order not satisfied\": "       << logger.log_discard_REQUIRED_ROI_ORDER_NOT_MET << ",\n";
         json_file << "    \"Can't meet stop condition\": "          << logger.log_discard_CANT_MEET_STOP_CONDITION << ",\n";
         json_file << "    \"Ended inside discard region\": "        << logger.log_discard_ENDED_INSIDE_DISCARD_ROI << ",\n";
+        if (useHarp) {
+            json_file << "    \"Discarded by HARP L1\": "           << logger.log_discard_HARP_L1 << ",\n";
+            json_file << "    \"Discarded by HARP L2\": "           << logger.log_discard_HARP_L2 << ",\n";
+            json_file << "    \"Discarded by HARP L3\": "           << logger.log_discard_HARP_L3 << ",\n";
+            json_file << "    \"Discarded by HARP L4\": "           << logger.log_discard_HARP_L4 << ",\n";
+            json_file << "    \"Discarded by HARP L5\": "           << logger.log_discard_HARP_L5 << ",\n";
+            json_file << "    \"Discarded by HARP L6\": "           << logger.log_discard_HARP_L6 << ",\n";
+            json_file << "    \"Discarded by HARP L7\": "           << logger.log_discard_HARP_L7 << ",\n";
+            json_file << "    \"Discarded by HARP L8\": "           << logger.log_discard_HARP_L8 << ",\n";
+            json_file << "    \"Discarded by HARP unkeep\": "       << logger.log_discard_HARP_UNKEEP << ",\n";
+        }
         json_file << "    \"Reached time limit\": "                 << logger.log_discard_REACHED_TIME_LIMIT << "\n";
         json_file << "  },\n";
+
+        if (useHarp) {
+            json_file << "  \"HARP discard report\": {";
+            std::string separator = "\n";
+            for (const auto& rule : TRACKER::getHarp().getUsedRules()) {
+                json_file << separator << "    \"Rule " << rule.no << " (" << rule.name << ")\": " << logger.log_discard_HARP_RULE[rule.no];
+                separator = ",\n";
+            }
+            json_file << "\n  },\n";
+        }
 
         json_file << "  \"Fail report\": {\n";
         json_file << "    \"Initialization at the seed failed\": "  << logger.log_failed_BY_THE_ALGORITHM_AT_INITIALIZATION << ",\n";
@@ -854,11 +865,16 @@ void track(CLI::App *app)
     pathwayOpt->add_flag   ("--oneSided",                       oneSided,                       "If enabled tracking is done only towards one direction. Default=OFF");
     pathwayOpt->add_flag   ("--stopAtMax",                      stopAtMax,                      "If used, propagation stops when maxlength is reached, and the streamline is written in the output. By default, streamlines that reach maxlength are discarded.");
     pathwayOpt->add_flag   ("--inOrder",                        inOrder,                        "If enabled all pathway requirements are going to be satisfied in the order that they are input to Trekker. All pathway options should be defined for pathway_A/pathway_B in order to use this option");
-    pathwayOpt->add_option ("--xact,-x",                        xact_fname,                     "Combined XACT surface mesh file created with prepXact (experimental).");
-    pathwayOpt->add_flag   ("--xact_intracortical",             xact_intracortical,             "Performs tractography also within the intracortical regions defined in the XACT file (l_gm + r_gm + cer_gm).");
-    pathwayOpt->add_flag   ("--xact_cranial",                   xact_cranial,                   "Performs tractography also within the cranial region defined in the XACT file (bg).");
-    pathwayOpt->add_flag   ("--xact_subcortical_deadend",       xact_subcortical_deadend,       "Streamlines are truncated before they exit subcortical regions (l_sub + r_sub).");
-    pathwayOpt->add_flag   ("--xact_abnormality_deadend",       xact_abnormality_deadend,       "Streamlines are truncated before they exit abnormality regions (abn).");
+    
+    // HARP options
+    auto harpOpt = pathwayOpt->add_option("--harp",             harp_fname,                     "Whole-brain tractography using the anatomical segmentation created with prepHarp (.vtk, .nii, .nii.gz). It is used for seeding, for stopping the streamlines, and for discarding the implausible ones using HARP. Seeding options are ignored.")->check(CLI::ExistingFile);
+    pathwayOpt->add_option ("--harp_keep",                      harp_keep,                      "Selects which streamlines to keep. This is a comma separated list of connections and rules, e.g. LN_GM-RN_GM,trj1. Connections include the parts of the regions, e.g. GM-BS includes LN_GM-BS, and ANY or UNKNOWN can also be used as a region. Other options are plausible, implausible and all. See the harp command for the names. Default=plausible")->needs(harpOpt)->type_name("CLASSES");
+    
+    // Trackway options which are used to define the behavior of streamlines when they enter certain regions. These options require the use of HARP.
+    pathwayOpt->add_flag   ("--intracortical",                  intracortical,                  "Performs tractography also within gray matter (GM). Streamlines do not stop when they enter it, but before they exit it. Seeds can also be in this region. Requires --harp.")->needs(harpOpt);
+    pathwayOpt->add_flag   ("--cranial",                        cranial,                        "Performs tractography also outside of the brain (BG), e.g. for cranial nerves. Streamlines do not stop when they enter it, but before they exit it. Seeds can also be in this region. Requires --harp.")->needs(harpOpt);
+    pathwayOpt->add_flag   ("--subcortical_deadend",            subcortical_deadend,            "Streamlines stop before they exit subcortical gray matter (SUB). By default, they can pass through it. Requires --harp.")->needs(harpOpt);
+    pathwayOpt->add_flag   ("--abnormality_deadend",            abnormality_deadend,            "Streamlines stop before they exit abnormality (ABN). By default, they can pass through it. Requires --harp.")->needs(harpOpt);
 
     // Superpeaks options
     auto super = app->add_option_group(center_text("SUPERFICIAL FIBER TRACKING OPTIONS",45));

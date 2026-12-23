@@ -1,5 +1,8 @@
 #include "cmd.h"
 #include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
 
 using namespace NIBR;
 
@@ -78,38 +81,65 @@ void run_select()
         }
 
         std::string label_fname = label_list[0];
-        std::vector<uint16_t> labels(label_list.size()-1);
+        std::vector<int64_t> labels;
         for (size_t i=1; i<label_list.size(); i++) {
             try {
-                int label = std::stoi(label_list[i]);
-                if (label < 0 || label > 65535) {
-                    NIBR::disp(MSG_ERROR, "Label value out of range (0-65535): %s.", label_list[i].c_str());
-                    return;
-                }
-                labels[i-1] = static_cast<uint16_t>(label);
+                std::size_t length = 0;
+                labels.push_back(std::stoll(label_list[i], &length));
+                if (length != label_list[i].size()) throw std::invalid_argument(label_list[i]);
             } catch (const std::exception& e) {
                 NIBR::disp(MSG_ERROR, "Invalid label value: %s. Must be an integer.", label_list[i].c_str());
                 return;
             }
         }
 
-        // Read the binary label file
-        std::vector<uint16_t> streamline_labels(N);
+        // Read the binary label file. The data type is found using the file size.
         FILE *labelFile = fopen(label_fname.c_str(), "rb");
         if (labelFile == NULL) {
             NIBR::disp(MSG_ERROR, "Can't read \"labels\" file: %s.", label_fname.c_str());
             return;
         }
-        size_t read_count = fread(streamline_labels.data(), sizeof(uint16_t), N, labelFile);
+
+        std::vector<char> buffer(2*std::size_t(N)*sizeof(int64_t) + 1); // One more byte, to find out if the file is larger
+        const std::size_t fileSize = fread(buffer.data(), 1, buffer.size(), labelFile);
         fclose(labelFile);
-        if (read_count != static_cast<size_t>(N)) {
-            NIBR::disp(MSG_ERROR, "Label file size does not match number of streamlines. Expected %d labels, got %d.", N, read_count);
+
+        const bool isPair = (N > 0) && (fileSize == 2*std::size_t(N)*sizeof(int64_t));   // Output of the harp command
+        if (isPair && (labels.size() % 2 != 0)) {
+            NIBR::disp(MSG_ERROR, "Each label in this file has two numbers. Use --label <file>,<label1 number1>,<label1 number2>,... e.g. %s,4,201", label_fname.c_str());
+            return;
+        }
+
+        std::vector<int64_t> streamline_labels(isPair ? 2*std::size_t(N) : std::size_t(N));
+
+        if (fileSize == std::size_t(N)*sizeof(uint16_t)) {
+            for (int n = 0; n < N; n++) { uint16_t v; std::memcpy(&v, &buffer[n*sizeof(v)], sizeof(v)); streamline_labels[n] = v; }
+            for (int64_t label : labels) {
+                if (label < 0 || label > 65535) {
+                    NIBR::disp(MSG_ERROR, "Label value out of range (0-65535): %s.", std::to_string(label).c_str());
+                    return;
+                }
+            }
+        } else if (fileSize == std::size_t(N)*sizeof(int32_t)) {
+            for (int n = 0; n < N; n++) { int32_t  v; std::memcpy(&v, &buffer[n*sizeof(v)], sizeof(v)); streamline_labels[n] = v; }
+        } else if (isPair || (fileSize == std::size_t(N)*sizeof(int64_t))) {
+            std::memcpy(streamline_labels.data(), buffer.data(), fileSize);
+        } else {
+            NIBR::disp(MSG_ERROR, "Label file size does not match number of streamlines. The file must have %d labels, with uint16, int32 or int64 data type. Labels can also have two int64 numbers.", N);
             return;
         }
 
         // Select streamlines with matching labels
-        for (int n = 0; n < N; n++) {
-            if (std::find(labels.begin(), labels.end(), streamline_labels[n]) != labels.end()) {
+        for (std::size_t n = 0; n < std::size_t(N); n++) {
+            if (isPair) {
+                const int64_t a = streamline_labels[2*n], b = streamline_labels[2*n+1];
+                for (std::size_t i = 0; i < labels.size(); i += 2) {
+                    if (((labels[i] == a) && (labels[i+1] == b)) || ((labels[i] == b) && (labels[i+1] == a))) {
+                        select.push_back(n);
+                        break;
+                    }
+                }
+            } else if (std::find(labels.begin(), labels.end(), streamline_labels[n]) != labels.end()) {
                 select.push_back(n);
             }
         }
@@ -187,7 +217,7 @@ void select(CLI::App* app)
         ->required();    
     
     selectOpt = app->add_option("--selection, -s",  select_fname,       "File with binary values that mark selected streamlines with 1 and others with 0");    
-    labelOpt  = app->add_option("--label, -l",      label_list,         "Select streamlines given a binary (uint16) file and a list of labels, e.g. labels.uint16,10,223,3232")->delimiter(',');
+    labelOpt  = app->add_option("--label, -l",      label_list,         "Select streamlines given a binary (uint16, int32 or int64) file and a list of labels, e.g. labels.bin,10,223,3232. The file has one label for each streamline. Labels from the harp command have two numbers in any order, e.g. labels.bin,4,201,-4,0 selects the streamlines with the labels 4,201 and -4,0.")->delimiter(',');
     randomOpt = app->add_option("--random, -r",     select_random,      "Random tractogram file creating. One input required, total count for random lines")->expected(1);
     orderedOpt= app->add_option("--ordered, -o",    select_ordered,     "Ordered tractogram file creating. Two inputs required, begin and end index")->expected(2)->delimiter(' ');
 

@@ -38,7 +38,7 @@ selects streamlines from a tractogram
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-l, --label TEXT ...</td>
-           <td style="padding: 8px;">Select streamlines given a binary (uint16) file and a list of labels, e.g. <code>labels.uint16,10,223,3232</code>. The file has one label for each streamline, such as the output of <a href="harp.html">harp</a>.</td>
+           <td style="padding: 8px;">Select streamlines given a binary (uint16, int32 or int64) file and a list of labels, e.g. <code>labels.bin,10,223,3232</code>. The file has one label for each streamline. Labels from <a href="harp.html">harp</a> have two numbers in any order, e.g. <code>labels.bin,4,201,-4,0</code> selects the streamlines with the labels 4, 201 and -4, 0.</td>
        </tr>
        <tr>
            <td style="padding: 8px; font-weight: 500;">-r, --random INT</td>

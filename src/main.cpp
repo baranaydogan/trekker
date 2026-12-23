@@ -46,8 +46,8 @@ int main(int argc, char *argv[]) {
     image_cmd(app.add_subcommand("image", ""));
     info(app.add_subcommand("info", ""));
     merge(app.add_subcommand("merge", ""));
+    prepHarp(app.add_subcommand("prepHarp", ""));
     prepSuperpeaks(app.add_subcommand("prepSuperpeaks", ""));
-    prepXact(app.add_subcommand("prepXact", ""));
     purifibre(app.add_subcommand("purifibre", ""));
     resample(app.add_subcommand("resample", ""));
     select(app.add_subcommand("select", ""));
@@ -74,8 +74,8 @@ int main(int argc, char *argv[]) {
         "image",
         "info", 
         "merge",
+        "prepHarp",
         "prepSuperpeaks",
-        "prepXact",
         "purifibre",
         "resample",
         "select",
