@@ -1,0 +1,2257 @@
+
+
+######## addColor
+adds direction-encoded colors to streamlines (.vtk or .trx)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 addColor [OPTIONS] <input_tractogram> <output_tractogram>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <output_tractogram> TEXT REQUIRED
+                              Output tractogram (.trx, .vtk)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder encode
+encodes tractograms and saves their latent space representation
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder encode [OPTIONS] <input> <output>
+
+Positionals:
+    <input> TEXT REQUIRED                           Input path. Either a tractogram (.trx, .vtk, .tck)
+                                                    or a folder containing tractograms.
+    <output> TEXT REQUIRED                          Output path. Either a file (.bin) or a folder.
+
+Options:
+    -h,--help                                       Print this help message and exit
+    -r,--noResample                                 Do not resample the input tractograms.
+    -m,--model [TEXT,INT,INT,INT,TEXT]              Input model, specified with the path to the Torch
+                                                    script file, followed by the input dimensions,
+                                                    latent space dimensions, FINSR dimensions and data
+                                                    type (float or double). E.g. /model/test_model.pt
+                                                    256 64 0 float
+    -s,--skip                                       Skip if the output exists.
+    -b,--batchSize INT                              Batch size. Default: 512.
+    -c,--useCPU                                     Use only CPU without checking any available GPUs.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quite","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder decode
+decodes latent space representations and output a tractogram
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder decode [OPTIONS] <input> <output>
+
+Positionals:
+    <input> TEXT REQUIRED                           Input path. Either latent space representations of
+                                                    streamlines (.bin) or a folder containing laten
+                                                    representations.
+    <output> TEXT REQUIRED                          Output path. Either a tractogram file (.trx, .vtk,
+                                                    .tck) or a folder.
+
+Options:
+    -h,--help                                       Print this help message and exit
+    -r,--resampleStepSize FLOAT                     Resample step size. If no value is provided, no
+                                                    resampling is done, and the output streamlines
+                                                    will have the number of points determined by the
+                                                    model.
+    -m,--model [TEXT,INT,INT,INT,TEXT]              Input model, specified with the path to the Torch
+                                                    script file, followed by the input dimensions,
+                                                    latent space dimensions, FINSR dimensions and data
+                                                    type (float or double). E.g. /model/test_model.pt
+                                                    256 64 0 float
+    -s,--skip                                       Skip if the output exists.
+    --tck                                           Write .tck files instead of the default .trx
+    --vtk                                           Write .vtk files instead of the default .trx
+    -b,--batchSize INT                              Batch size. Default: 512.
+    -c,--useCPU                                     Use only CPU without checking any available GPUs.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quite","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder findClusterCenters
+finds streamline cluster centers based on their latent space representation
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder findClusterCenters [OPTIONS] <input> <output>
+
+Positionals:
+    <input> TEXT REQUIRED                           Input path. Either a file (.bin) or a folder.
+    <output> TEXT REQUIRED                          Output latent representations of cluster centers
+                                                    (.clc).
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --closestStreamlines TEXT                       Return a binary file (.bin, uint8_t) that marks
+                                                    the closest streamlines to the cluster centers
+                                                    with 1 and others with 0. (This can later be used
+                                                    with "select" command to get the streamlines.)
+    --histogram                                     Plot cluster size histogram.
+    -m,--model [TEXT,INT,INT,INT,TEXT]              Input model, specified with the path to the Torch
+                                                    script file, followed by the input dimensions,
+                                                    latent space dimensions, FINSR dimensions and data
+                                                    type (float or double). E.g. /model/test_model.pt
+                                                    256 64 0 float
+    -d,--maxDist FLOAT REQUIRED                     Maximum distance from any cluster center.
+    -x,--distScaler FLOAT REQUIRED                  Distance scale for the model, which can be
+                                                    obtained using the modelTest command.
+    -k,--maxCenterCount UINT                        Limits the maximum number of cluster centers by
+                                                    outputing the largest clusters first. Default:
+                                                    INFINITY
+    -l,--minCenterSize UINT                         Limits the minimum number of streamlines per
+                                                    cluster. Default: 1
+    -i,--maxIteration INT                           Limits maximum number of iterations in constrast
+                                                    to the default, which iterates until all
+                                                    streamlines processed.
+    -b,--batchSize INT                              Batch size. Number of streamlines to process at
+                                                    each iteration. Default: 1000000
+    -s,--shuffle                                    Shuffles streamlines within batches that leads to
+                                                    different cluster centers at each run.
+    -c,--useCPU                                     Use only CPU without checking any available GPUs.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quite","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder modelTest
+tests how well a model encodes a tractogram
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder modelTest [OPTIONS] <input_tractogram>
+
+Positionals:
+  <input_tractogram> TEXT REQUIRED
+                              Input tractogram (.vtk, .tck)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -m,--model [TEXT,INT,INT,INT,TEXT] REQUIRED
+                              Input model, specified with the path to the Torch script file, followed by the input dimensions, latent space dimensions, FINSR dimensions and data type (float or double). E.g. /model/test_model.pt 256 64 0 float
+  -g,--showGraphs             Enable matplotlib graphs. Requires python matplotlib.
+  -c,--useCPU                 Use only CPU without checking any available GPUs.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quite","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+  --noDecode                  Don't decode.
+  --predictor TEXT            predictor model
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder matcher
+Finds a transformation matrix to transfrom the input encoded tractogram to the reference tractogram.
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder matcher [OPTIONS] <input_bin1> <input_bin2> <input_amount> <input_filedim> <input_findim> <output_file>
+
+Positionals:
+  <input_bin1> TEXT REQUIRED  Input latent tractogram.
+  <input_bin2> TEXT REQUIRED  Reference latent tractogram.
+  <input_amount> UINT REQUIRED
+                              Amount of streamlines
+  <input_filedim> UINT REQUIRED
+                              How many values per streamline in the file
+  <input_findim> UINT REQUIRED
+                              How many values to read from the file per streamline
+  <output_file> TEXT REQUIRED Output txt filename.
+
+Options:
+  -h,--help                   Print this help message and exit
+  --guessInitialTranslation   Guess the initial translation before trying to compute the full transformation.
+  --type TEXT                 Either rigid or affine. Default rigid.
+  --stopIter INT              Stops iterating if results haven't improved after this many iterations. Default max int.
+  --iter INT                  Amount of iteration loops to do. Default 500.
+  --sampleAmount INT          Amount of samples used per iteration. Default 30.
+  --distanceThreshold FLOAT   Threshold to consider lines as being the same. Default 0.01.
+  --knnk INT                  How many neighbors are used for the distance spectra. Default 10.
+  --icp INT                   How many icp iterations. Default 1.
+  --skipWorseICP              Only apply ICP transforms if the amount of inliers is better. Default false.
+  --stopAtInliers UINT        Stops the ICP loop after finding this many inliers. Default streamline amount.
+  --useExactThresh            Don't normalize the threshhold value use it as it is provided. Default false.
+  --matchingType TEXT         Either distance or eigen. Default distance
+  --eigenValues UINT:POSITIVE ...
+                              Which eigen values to use for the spectrum. Comma separated list of positive integers eg. 1,3,5,7. Max value is the same as knnk.
+  --outputTransform TEXT      Write a binary file of the final transform to disk.
+  --vtk1 TEXT                 Vtk file of the input tractogram. Used for coloring.
+  --vtk2 TEXT                 Vtk file of the reference tractogram. Used for coloring.
+  --refStreamline UINT        Streamline id which is used as the reference in coloring. Default 42.
+  --outputColoredFilename TEXT
+                              Custom output name to the colored output tractograms. If not provided name will be generated from other variables.
+  --matrix_binary TEXT        Use a transform from a binary file instead of computing it.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quite","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder finder
+Finds the streamlines given as input 1 in input 2
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder finder [OPTIONS] <ref_bin> <input_bin> <ref_amount> <input_amount> <input_filedim> <input_findim>
+
+Positionals:
+  <ref_bin> TEXT REQUIRED     Reference encoded streamlines. Should have fewer streamlines than the input.
+  <input_bin> TEXT REQUIRED   The encoded tractogram where you want to find the streamlines of the reference.
+  <ref_amount> INT REQUIRED   How many streamlines in reference
+  <input_amount> INT REQUIRED How many streamlines in input
+  <input_filedim> UINT REQUIRED
+                              How many values per streamline in the file
+  <input_findim> UINT REQUIRED
+                              How many values to read from the file per streamline
+
+Options:
+  -h,--help                   Print this help message and exit
+  -o,--output_file TEXT       Output .bin filename for writing the mask.
+  --ref_vtk TEXT              Vtk file of the reference. Used for writing the matched streamlines in order. Needs --ref_vtk_out for the output file.
+  --ref_vtk_out TEXT          File to write the ordered streamlines to. Needs --ref_vtk.
+  --input_vtk TEXT            Vtk file of the input. Used for writing the matched streamlines in order. Needs --input_vtk_out for the output file.
+  --input_vtk_out TEXT        File to write the ordered streamlines to. Needs --input_vtk.
+  --skipSort                  Skip sorting the reference before applying the finder.
+  --addFields INT             Add fields to output vtk files. Input the number of streamlines per field.
+  --iters INT                 amount of icp iters
+  --affine                    If using full transform then use affine translation. Uses rigid transform by default.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder predictor
+decodes latent space representations and output a tractogram
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder predictor [OPTIONS] <input> <output>
+
+Positionals:
+    <input> TEXT REQUIRED                           Input path. Either latent space representations of
+                                                    streamlines (.bin) or a folder containing laten
+                                                    representations.
+    <output> TEXT REQUIRED                          Output path. Either a tractogram file (.vtk,.tck)
+                                                    or a folder.
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --pred TEXT                                     Path to predictor model .pt file.
+    --amount UINT                                   amount of streamlines
+    -r,--resampleStepSize FLOAT                     Resample step size. If no value is provided, no
+                                                    resampling is done, and the output streamlines
+                                                    will have the number of points determined by the
+                                                    model.
+    -m,--model [TEXT,INT,INT,INT,TEXT]              Input model, specified with the path to the Torch
+                                                    script file, followed by the input dimensions,
+                                                    latent space dimensions, FINSR dimensions and data
+                                                    type (float or double). E.g. /model/test_model.pt
+                                                    256 64 0 float
+    -s,--skip                                       Skip if the output exists.
+    -t,--tck                                        Write .tck files instead of the default .vtk
+    -b,--batchSize INT                              Batch size. Default: 512.
+    -c,--useCPU                                     Use only CPU without checking any available GPUs.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quite","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## autoencoder pairwise
+Times the creation of a pairwise matrix
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 autoencoder pairwise [OPTIONS] <input>
+
+Positionals:
+    <input> TEXT REQUIRED                           vtk tck or bin
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --type TEXT                                     mdf/hau/lat
+    -n,--numberOfThreads INT                        Number of threads.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## convert
+converts tractogram, surface mesh and image file formats
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 convert [OPTIONS] <input> <output>
+
+Positionals:
+    <input> TEXT:FILE REQUIRED                      Input tractogram (.trx, .vtk, .tck, .trk), surface
+                                                    mesh (.vtk, .gii, .orig, .pial, .white, .inflated,
+                                                    .sphere, .smoothwm), or image (.nii, .nii.gz,
+                                                    .mgh, .mgz)
+    <output> TEXT REQUIRED                          Output tractogram (.trx, .vtk, .tck, .trk),
+                                                    surface mesh (.vtk, .gii), or image (.nii,
+                                                    .nii.gz, .mgh, .mgz)
+
+Options:
+    -h,--help                                       Print this help message and exit
+    -r,--reference TEXT:FILE                        Reference image. Required for .vtk/.tck → .trk.
+                                                    Optional for .trx output (sets VOXEL_TO_RASMM and
+                                                    DIMENSIONS). For surface meshes, it is required
+                                                    for the "FSLtoRASmm" and "Freesurfer2RASmm" modes.
+                                                    For "Freesurfer2RASmm", use the orig.mgz image
+                                                    under the Freesurfer /mri directory.
+    -m,--mode TEXT                                  Conversion mode for surface meshes. Can be
+                                                    "FSLtoRASmm", "Freesurfer2RASmm" or "format".
+                                                    Default is "format", which only converts the file
+                                                    format.
+    -a,--ascii                                      Write ASCII output. Only available for
+                                                    tractograms, when the output is .vtk.
+    -d,--dtype TEXT [float32]                       Coordinate dtype for .trx output (float16,
+                                                    float32). Default=float32. Files are smaller with
+                                                    float16, but points can move by more than 0.05 mm,
+                                                    which can change the regions where streamlines
+                                                    end.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+The input can be a tractogram, a surface mesh or an image, which is detected automatically. Only the mesh is converted for surfaces. Fields of the input surface are not written to the output. Images keep their datatype if the output format supports it.
+
+WARNING: The .trk format has ambiguous definitions, leading to different interpretations by various software tools. For example, DSI Studio and TrackVis interpret this format differently. We follow the nibabel convention. Please ensure that conversions involving the .trk format are done accurately and are compatible with the software you have previously used.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## derivative index2surface
+indexes the streamlines of a tractogram on a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 derivative index2surface [OPTIONS] <input_tractogram> <input_surface> <output_prefix>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_prefix> TEXT REQUIRED
+                              Output prefix. The index is written in two files: <output_prefix>_idx.bin and <output_prefix>_pos.bin.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -s,--sigma FLOAT            Standard deviation of the Gaussian kernel, which spreads each crossing on the surface. Default: average edge length of the surface mesh.
+  -n,--numberOfThreads INT:INT in [0 - 2147483647]
+                              Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Finds where each streamline crosses the surface mesh, and the vertices around each crossing. The output is used with the --surfIndex option of the "derivative recon" command. It can only be used with the same tractogram.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## derivative recon
+computes directional derivatives of structural connectivity
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 derivative recon [OPTIONS] <input_tractogram> <output_prefix>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <output_prefix> TEXT REQUIRED
+                              Output prefix. An image is written for each direction, e.g., <output_prefix>_weighted-direct_dir-1.nii.gz.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -d,--dir TEXT:FILE REQUIRED A text file that has the x, y, z components of a direction in each line
+  -r,--dirRange INT x 2       Range of directions to compute, e.g., --dirRange 4 6 computes only the 4th, 5th and 6th directions.
+  --surfIndex TEXT            Prefix of the surface index, which is created with "derivative index2surface" for the same tractogram. If not used, then only the "weighted-direct" derivatives are computed, and each streamline is counted once.
+  --sumMode TEXT              Options are: "weighted-direct", "weighted-magnitude", "binary-direct", "binary-magnitude", "weighted", "binary" and "all". "weighted" options use the connectivity weights on the surface. "binary" options only use whether a vertex is connected or not. "direct" options sum the connectivity changes of vertices, and "magnitude" options sum their absolute values. Default: "all" with --surfIndex, "weighted-direct" otherwise.
+  --finiteDiff TEXT           Options are: "central" and "forward". Default: central.
+  --step FLOAT                Distance used for finite differences (mm). Default: 25% of the voxel dimension.
+  -t,--template TEXT:FILE     Template for the output images (.nii, .nii.gz)
+  -b,--bbox FLOAT ...         Bounding box for the output images. 
+                              Options are: 
+                                  (i) "x_min x_max y_min y_max z_min z_max" (an isotropic voxel dimension of 1 will be assumed.)
+                                 (ii) "x_min x_max y_min y_max z_min z_max voxDim" (an isotropic voxel dimension of voxDim will be assumed.)
+                                (iii) "x_min x_max y_min y_max z_min z_max xVoxDim yVoxDim zVoxDim" 
+  --voxDim FLOAT ...          Voxel dimension of the output images. 
+                              Options are: 
+                                  (i) a single value that will be used for all dimensions 
+                                 (ii) one value for each three dimensions separated with spaces
+  --mask TEXT:FILE            Derivatives are computed only inside this mask (.nii, .nii.gz). It must have the same dimensions and coordinate space as the output. Default: voxels with streamlines.
+  --split INT                 Computes the mask in this many pieces to save memory. Default: 100, or the previous value if --continue is used.
+  -s,--splitRange INT x 2     Range of splits to compute, e.g., --splitRange 4 6 computes only the 4th, 5th and 6th splits.
+  -c,--continue               Continues a previous computation. Splits that are in the _log files are skipped. Other options must be the same as before.
+  -n,--numberOfThreads INT:INT in [0 - 2147483647]
+                              Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Computes how much structural connectivity changes when each voxel is moved along the given directions. To run directions in parallel, e.g., on a cluster, use --dirRange. Do not run different --splitRange values at the same time with the same output prefix, because all splits of a direction are written in the same image.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## derivative proc
+combines directional derivatives into a single image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 derivative proc [OPTIONS] <input> <output_image>
+
+Positionals:
+  <input> TEXT REQUIRED       Output prefix and mode used with "derivative recon", e.g., out_weighted-direct reads out_weighted-direct_dir-1.nii.gz, out_weighted-direct_dir-2.nii.gz, etc. Can also be a 4D image that has one volume for each direction (.nii, .nii.gz).
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -m,--mode TEXT REQUIRED     Options are: "max", "min", "meanAbs", "std", "DEC_max", "DEC_min", "DEC_meanAbs" and "SF". Absolute values of derivatives are used in all modes. "max", "min", "meanAbs" and "std" are the maximum, minimum, mean and standard deviation across directions. "DEC" options are the same values encoded with the colors of directions. "SF" scales the derivatives between 0 and 1, subtracts them from 1, and writes the spherical harmonics coefficients (order 8) of the result.
+  -d,--dir TEXT:FILE          The text file with directions that was used for "derivative recon". Required for the "DEC" and "SF" modes.
+  -p,--power FLOAT            Values are raised to this power in the "SF" mode. Default: 1.
+  -n,--numberOfThreads INT:INT in [0 - 2147483647]
+                              Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+If the --dir option is used, then there must be one derivative for each direction. Otherwise, images are read starting from direction 1 until there is no next one.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## diff
+finds the differences between two tractograms or two surface meshes
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 diff [OPTIONS] <input> <reference>
+
+Positionals:
+  <input> TEXT:FILE REQUIRED  Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <reference> TEXT:FILE REQUIRED
+                              Reference, which must be a tractogram if the input is a tractogram, and a surface mesh if the input is a surface mesh
+
+Options:
+  -h,--help                   Print this help message and exit
+  -d,--out_diff TEXT          Output streamlines of input tractogram that does not exist in the reference (.trx, .vtk, .tck). For surface meshes, output without the vertices that overlap with those of the reference (.vtk, .gii).
+  -s,--out_same TEXT          Output streamlines of input tractogram that exists in the reference (.trx, .vtk, .tck). Only available for tractograms.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## dMRI recon tran_shi_2015
+dMRI signal reconstruction based on Tran & Shi IEEE TMI 2015 model
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 dMRI recon tran_shi_2015 [OPTIONS] <input_dMRI_image> <output_FOD> <output_tissue_map>
+
+Positionals:
+    <input_dMRI_image> TEXT:FILE REQUIRED           Input diffusion MRI image (.nii, .nii.gz)
+    <output_FOD> TEXT REQUIRED                      Output FOD image (.nii, .nii.gz)
+    <output_tissue_map> TEXT REQUIRED               Output tissue map image (.nii, .nii.gz)
+
+Options:
+    -h,--help                                       Print this help message and exit
+    -m,--mask TEXT:FILE REQUIRED                    Brain mask (.nii/.nii.gz)
+    -g,--gradient [TEXT,TEXT]:FILE REQUIRED         bvals and bvecs text files given in FSL format,
+                                                    e.g., -g bvals bvecs.
+    -o,--order INT                                  Spherical harmonic order. Default: 8
+    -s,--deltaStep FLOAT                            Gradient descent step size. Default: 0.0000001
+    --D_inAx FLOAT                                  Intra-axonal diffusivity. Default: 0.0017 mm^2/s
+    --D_trapped FLOAT                               Trapped water diffusivity. Default: 0 mm^2/s
+    --init_D_exAx_iso FLOAT                         Initial value for extra-axonal diffusivity.
+                                                    Default: 0.001 mm^2/s
+    --init_minNumConstraint INT                     Initial number of constraints. Default: 100
+    --constraintUpdateCount INT                     Update count for constraints. Default: 1
+    --disableFastOptimization                       Disable fast optimization by fully solving the
+                                                    system at each iteration.
+    --bValLow FLOAT                                 Lowest b-value to include. Default: 10 s/mm^2
+    --bValHigh FLOAT                                Highest b-value to include. Default: 1000000000000
+                                                    s/mm2
+    --maxIter INT                                   Number of optimization steps. Default: 1000
+    --xi_init FLOAT                                 Initial regularization value. Default: 0.04
+    --xi_step FLOAT                                 Regularization step size. Default: 0.02
+    --xi_stepCount INT                              Number of regularization steps. Default: 100
+    -c,--maxCrossings INT                           Maximum number of fiber maxCrossings. Default: 4
+    --noiseFloor FLOAT                              Noise floor. Default: 0
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+This method is based on incorporating a compartment model into a spherical deconvolution framework, directly optimizing spherical harmonics coefficients, for fiber orientation distribution (FOD) reconstruction, using an adaptively constrained energy minimization approach for efficient computation. This allows for sharper and cleaner FODs, better modeling of fiber crossings, and reliable estimation of compartment parameters.
+
+REFERENCES:
+
+[Tran2015] Tran G., Shi Y., “Fiber orientation and compartment parameter estimation from multi-shell diffusion imaging”, in IEEE Transactions on Medical Imaging, vol. 34, no. 11, pp. 2320-2332, Nov. 2015, doi: 10.1109/TMI.2015.2430850.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## fieldExport
+exports fields from a tractogram (.trx or .vtk) or a surface mesh (.vtk) to a .csv file
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 fieldExport [OPTIONS] <input> <output_file>
+
+Positionals:
+  <input> TEXT:FILE REQUIRED  Input tractogram (.trx, .vtk) or surface mesh (.vtk)
+  <output_file> TEXT REQUIRED Output file name (.csv). Each row has the values of a point, streamline, vertex or face, separated with spaces.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -s,--skipFieldNames         Skip writing of field names in the first row of output
+  --fields TEXT ... REQUIRED  Names of the fields to export that are separated with comma, e.g., field1,field2,field4 
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## fieldImport
+adds a new field to a tractogram (.trx or .vtk) or a surface mesh (.vtk) with values read from a file
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 fieldImport [OPTIONS] <input> <input_field_data> <input_field_owner> <input_field_data_type> <input_field_data_dimension> <field_name>
+
+Positionals:
+  <input> TEXT:FILE REQUIRED  Input tractogram (.trx, .vtk) or surface mesh (.vtk). The file is modified in place.
+  <input_field_data> TEXT:FILE REQUIRED
+                              Input field data. For surface meshes, it can also be a Freesurfer .annot or .label file.
+  <input_field_owner> TEXT REQUIRED
+                              Can be either "POINT" or "STREAMLINE" for tractograms, and either "VERTEX" or "FACE" for surface meshes
+  <input_field_data_type> TEXT REQUIRED
+                              Can be either "float" or "int"
+  <input_field_data_dimension> INT REQUIRED
+                              Dimension of the field data
+  <field_name> TEXT REQUIRED  Field name to write in the output
+
+Options:
+  -h,--help                   Print this help message and exit
+  -L,--LUT TEXT:FILE          Look-up-table to convert the field values. Each row has an input and an output value. Only available for surface meshes.
+  -A,--isASCII                Use this flag if the field data is in ASCII format, with values separated by white space
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing field
+
+
+------------------------------------------------------------
+
+Description:
+
+Owner, data type and dimension are ignored for Freesurfer .annot and .label files, which always have one integer for each vertex.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## fieldRemove
+removes a field from a tractogram (.trx or .vtk) or a surface mesh (.vtk)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 fieldRemove [OPTIONS] <input> <field_name>
+
+Positionals:
+  <input> TEXT:FILE REQUIRED  Input tractogram (.trx, .vtk) or surface mesh (.vtk). The file is modified in place.
+  <field_name> TEXT REQUIRED  Field name to remove
+
+Options:
+  -h,--help                   Print this help message and exit
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## filter
+filters tractograms
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 filter [OPTIONS] <input_tractogram>
+
+Positionals:
+    <input_tractogram> :FILE REQUIRED               Input tractogram (.trx, .vtk, .tck, .trk)
+
+Options:
+    -h,--help                                       Print this help message and exit
+    -o,--output FILE REQUIRED                       Output tractogram (.trx, .vtk, .tck)
+    -p,--pathway TEXT ...                           Pathway rule
+    -s,--seed TEXT ...                              Seed definition
+    --discard_seed TEXT ...                         If a seed point falls into this region, it will be
+                                                    discarded. The region can be followed by its
+                                                    options, e.g. "surf.vtk 0.5 2D". Repeat
+                                                    --discard_seed to use several regions.
+    --minlength FLOAT                               Minimum length of the tracks. Default=0
+    --maxlength FLOAT                               Maximum length of the tracks. Default=infinite
+    --stopAtMax                                     If used, propagation stops when maxlength is
+                                                    reached, and the streamline is written in the
+                                                    output. By default, streamlines that reach
+                                                    maxlength are discarded. Requires a seed.
+    --oneSided                                      If enabled tracking is done only towards one
+                                                    direction.
+    --skipSeed                                      Does not output the points that are within seed
+                                                    region
+    --seed_trials INT                               Number of random trials for assigning seed. With
+                                                    --harp, another seed is also tried if the result
+                                                    is implausible. Default: 100 with --harp, 0
+                                                    otherwise
+    --inOrder                                       If enabled all pathway requirements are going to
+                                                    be satisfied in the order that they are given. If
+                                                    the rules have no side (_A or _B), all of them are
+                                                    used on the same side of the seed
+    --useFastInsideTest                             If used, a faster test finds whether points are
+                                                    inside the closed surfaces of the pathway rules,
+                                                    the seed and --harp. By default, the winding
+                                                    number is computed for each point near the
+                                                    surface. Default: off.
+    --harp TEXT:FILE                                Anatomical segmentation created with prepHarp
+                                                    (.vtk, .nii, .nii.gz). Streamlines are cropped so
+                                                    that they end in the regions of the segmentation,
+                                                    and the implausible ones are discarded using HARP.
+                                                    Can not be used together with --seed.
+    --harp_keep CLASSES Needs: --harp               Selects which streamlines to keep. This is a comma
+                                                    separated list of connections and rules, e.g.
+                                                    LN_GM-RN_GM,trj1. Connections include the parts of
+                                                    the regions, e.g. GM-BS includes LN_GM-BS, and ANY
+                                                    or UNKNOWN can also be used as a region. Other
+                                                    options are plausible, implausible and all. See
+                                                    the harp command for the names. Default=plausible
+    --intracortical Needs: --harp                   Performs tractography also within gray matter
+                                                    (GM). Streamlines do not stop when they enter it,
+                                                    but before they exit it. Seeds can also be in this
+                                                    region. Requires --harp.
+    --cranial Needs: --harp                         Performs tractography also outside of the brain
+                                                    (BG), e.g. for cranial nerves. Streamlines do not
+                                                    stop when they enter it, but before they exit it.
+                                                    Seeds can also be in this region. Requires --harp.
+    --subcortical_deadend Needs: --harp             Streamlines stop before they exit subcortical gray
+                                                    matter (SUB). By default, they can pass through
+                                                    it. Requires --harp.
+    --abnormality_deadend Needs: --harp             Streamlines stop before they exit abnormality
+                                                    (ABN). By default, they can pass through it.
+                                                    Requires --harp.
+    --maxOut INT                                    Maximum number of output streamlines.
+    --saveDiscarded TEXT                            Path for saving discarded streamlines
+    --report                                        Also writes a report for quality control (.html),
+                                                    next to the output with the same name. This is the
+                                                    same report that the report command writes. With a
+                                                    --harp surface, it also shows the cortex and
+                                                    subcortex.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Pathway rules
+
+Trekker supports 12 different pathway rules for filtering streamlines, which can be defined using the --pathway or -p options:
+   • require_entry: tracks are required to enter this region
+   • require_exit: tracks are required to exit this region
+   • require_end_inside: tracks are required to end inside this region. Without an '_A' or '_B' extension, both ends must be inside.
+   • discard_if_enters: tracks are not allowed to enter this region
+   • discard_if_exits: tracks are not allowed to exit this region
+   • discard_if_ends_inside: tracks are not allowed to end inside this region
+   • stop_at_entry: tracks will stop at the point where they enter the region. The end point is at the interface. (requires seed to be defined)
+   • stop_after_entry: tracks will stop immediately after they enter the region. The end point is inside the region. (requires seed to be defined)
+   • stop_before_entry: tracks will stop just before they enter the region. The end point is outside the region. (requires seed to be defined)
+   • stop_at_exit: tracks will stop at the point where they exit the region. The end point is at the interface. (requires seed to be defined)
+   • stop_after_exit: tracks will stop immediately after they exit the region. The end point is outside the region. (requires seed to be defined)
+   • stop_before_exit: tracks will stop just before they exit the region. The end point is inside the region. (requires seed to be defined)
+
+When --inOrder option is used, 'require_entry' and 'require_exit' rules are adhered in the order that they are specified.
+
+In addition to the above pathway rules, Trekker supports the definition of seed region both for tracking and filtering, using the --seed or -s options. When a seed is defined for filtering, all the streamlines are treated as if they were computed using that region as seed, i.e., if only seed is provided without any other filtering option, the result is almost the same as the case where only 'require_entry' rule is defined.
+
+Following filtering features can only be used only when a seed is defined:
+   • Side specific filtering: the above pathway rules can be defined separately for each side of the track, using '_A' and  '_B' extensions, e.g., 'require_entry_A' or 'discard_if_ends_inside_B'. Here, seed is considered to be somewhere between the end points A and B. If one of the pathway rules is defined using the '_A' or '_B' extensions, then all the other rules must also have an '_A' or '_B' extension. The exception is 'require_end_inside', which needs a side when there is no seed.
+   • One-sided filtering: the --oneSided option can only be used when pathway rules are not side specific. When --oneSided is used, starting from the seed, only one side of the track is taken into account, the other side is ignored and it will not appear in the output.
+   • Skipping seed: the --skipSeed option can only used together with --oneSided. When --skipSeed is enabled, the output tracks only have one point that falls within the seed, and that point is one of the end points of the tracks.
+   • Using stop rules: the 'stop_at_entry', 'stop_at_exit' etc. rules can only be used when a seed is defined. They need an '_A' or '_B' extension, unless --oneSided is used.
+
+Trekker supports the following input options to define the seed and pathway rules:
+   • Sphere: e.g. '-p require_entry 1.2,2.4,33.2,4' defines a sphere using x,y,z,r notation.
+   • Image files (.nii, .nii.gz): The use of images are interpreted in six different ways:
+        1. If only an integer type image is provided, as in '-s img.nii', then it is considered as a mask that is created by thresholding values above zero. And during filtering, nearest neighbor interpolation is used.
+        2. If only a floating type image is provided, as in '-s img.nii', then it is considered to provide partial volume fraction. A value above zero is considered inside, and during filtering, linear interpolation is used.
+        3. If an image is provided followed by 'label', as in '-s img.nii label', then it is considered as a mask that is created by thresholding values above zero. And during filtering, nearest neighbor interpolation is used.
+        4. If an image is provided followed by 'pvf', as in '-s img.nii pvf', then it is considered to provide partial volume fraction. A value above zero is considered inside, and during filtering, linear interpolation is used.
+        5. If an image is provided followed by 'label' and an integer, as in '-s img.nii label 1023', then the provided integer value is considered as a label and a label image is created only using that value. And during filtering, nearest neighbor interpolation is used.
+        6. If an image is provided followed by 'pvf' and an integer, as in '-s img.nii pvf 0', then it is considered that the input image is 4 dimensional, where the 4th dimension contains partial volume fractions, and the provided integer indicates the volume to use for filtering. A value above zero is considered inside, and during filtering, linear interpolation is used.
+   • Surface files (.vtk, .gii):  
+        1. Surfaces can be provided only as they are, as in '-s surf.vtk'.
+        2. If the surface is followed by x,y,z,r notation, as in '-s surf.vtk 1.2,2.4,33.2,4', then a disc centered at x,y,z with radius r is extracted and used for the rule.
+        3. If the surface is followed by a string and an integer, as in '-s surf.vtk label,3', then the surface is considered to contain a field with the provided string. The integer is used as a label, which is used for filtering, e.g., a surface containing labels for different parts of the brain can be used for filtering.
+        4. If the surface is defined as in '-s surf.vtk fileName,VERT,int,3', then the fileName is considered to contain labels for each VERTices, the file contains 'int' (integer) data type, and the filtering should only consider VERTices with label 3.
+        Note 1: Inside/outside of a surface is determined by the direction of the normal vectors. It is considered that normals point towards the outside of surface meshes. This convention can be changed by using ``-s surf.vtk flipNormals``, which will internally flip the direction of the surface normals when tracking/filtering.
+        Note 2: For fast filtering, Trekker first discretizes the surface meshes onto images. The default discretization resolution is 1, which can be changed by proving a scalar number after the surface file is defined, as in '-s surf.vtk 0.4 label,3', where 0.4 will be used to discretize the surface.
+        Note 3: If the surface is closed, it is possible exclude the interior region, and only apply the rules based on the surface mesh (boundary). This can be done by adding '2D' after the file name, as in '-s surf.vtk 2D label,3'. These surfaces, and the open ones, are considered to be 2 micrometers thick, on the inner side of the mesh.
+        Note 4: It is possible change the place of the surface options, e.g. '-s surf.vtk label,3 0.5 2D' is same as '-s surf.vtk 0.5 label,3 2D'
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## harp
+labels streamlines based on their end points and trajectories
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 harp [OPTIONS] <input_tractogram> <segmentation> <out_labels>
+
+Positionals:
+    <input_tractogram> TEXT:FILE REQUIRED           Input tractogram (.trx, .vtk, .tck, .trk)
+    <segmentation> TEXT:FILE REQUIRED               Anatomical segmentation created with prepHarp
+                                                    (.vtk, .nii, .nii.gz)
+    <out_labels> TEXT REQUIRED                      Output int64 type binary file that contains the
+                                                    label of each streamline. Labels have two numbers.
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --out_coarse_labels TEXT                        Output int32 type binary file that contains the
+                                                    coarse label of each streamline.
+    --out_counts TEXT                               Output CSV file with the number of streamlines for
+                                                    each label, level and rule.
+    --useFastInsideTest                             If used, a faster test finds whether points are
+                                                    inside the closed surfaces of the segmentation. By
+                                                    default, the winding number is computed for each
+                                                    point near the surface. Default: off.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+HARP (Hierarchical Anatomical Refinement of Pathways) finds implausible streamlines based on their end points and trajectories. The other streamlines are labelled based on the regions that they connect.
+
+Streamlines are checked one level at a time, where each level uses finer regions.
+
+The anatomical segmentation must be created with the prepHarp command, and it must be in the same space as the tractogram. It can be a surface or an image, at any level. Surfaces are more accurate. With images, the ends of streamlines are often in the voxels of a neighboring region, e.g. in white matter instead of gray matter, which makes them implausible.
+
+The output is a binary file (int64) that has one label for each streamline. Each label has two numbers:
+
+Plausible streamlines have the numbers of the regions at the two ends, where the smaller number is first. 99999 is used if an end is not in any of the regions, e.g. because a region is missing in the segmentation. For example, 201,202 is LN_GM___RN_GM, 4,201 is LN_GM___BS and 201,99999 is LN_GM___UNKNOWN. The numbers of regions have two digits for each level, e.g. 201 and 202 are the parts of 2.
+
+      1: BG, background, i.e. outside of the brain (level 1)
+      2: GM, gray matter (level 1)
+      3: SUB, subcortical gray matter (level 1)
+      4: BS, brain stem (level 1)
+      7: ABN, abnormality (level 1)
+      8: OTH, other (level 1)
+    201: LN_GM, left neocortical gray matter (level 2)
+    202: RN_GM, right neocortical gray matter (level 2)
+    203: CER_GM, cerebellar gray matter (level 2)
+    301: L_SUB, left subcortex (level 2)
+    302: R_SUB, right subcortex (level 2)
+  50301: DCN_CER_WM, deep cerebellar nuclei (level 3)
+
+Implausible streamlines have negative numbers: minus the numbers of the broken rules. The second number is 0 if there is only one, e.g. -4,0 is for rule 4, and -4,-8 is for rules 4 and 8. If there are more than two, the ones with the smallest numbers are used.
+
+    -1: MASK, has both ends outside of the brain mask and never enters the brain (level 1)
+    -2: CSF, enters cerebrospinal fluid (level 1)
+    -3: END, has an end where streamlines can't end, e.g. in white matter (level 1)
+    -4: trj1, right association that crosses the left hemisphere (level 2)
+    -5: trj2, left association that crosses the right hemisphere (level 2)
+    -6: trj3, left projection that crosses the right hemisphere (level 2)
+    -7: trj4, right projection that crosses the left hemisphere (level 2)
+    -8: trj5, right association that crosses the brain stem (level 2)
+    -9: trj6, left association that crosses the brain stem (level 2)
+   -10: trj7, commissural fiber that crosses the brain stem (level 2)
+   -11: trj8, brain stem connection that crosses the left cortical white matter (level 2)
+   -12: trj9, brain stem connection that crosses the right cortical white matter (level 2)
+   -13: trj10, brain stem connection that crosses the cerebellar white matter (level 2)
+   -14: trj11, neocortical connection that crosses the deep cerebellar nuclei but not the subcortex (level 3)
+
+The label is 0,0 if the streamline was not checked, i.e. if it does not have any points.
+
+Coarse labels, which can be written with '--out_coarse_labels', only have the last level that was checked. It is negative if the streamline is implausible, i.e. 2 is plausible, -1 is implausible at level 1, and -2 is implausible at level 2.
+
+The number of streamlines for each label can be written to a CSV file using the '--out_counts' option. It has the columns label1, label2, name and count. Rows without a label are for the totals of levels and rules.
+
+NOTE 1: The binary files containing the labels can be used with the select command. For example, to select only the plausible streamlines, you can use the command: 
+
+trekker select input_tractogram.trx output_plausible.trx -l coarse_labels_obtained_with_HARP.bin,2 
+
+and to select the streamlines that connect LN_GM and BS: 
+
+trekker select input_tractogram.trx output_LN_GM_BS.trx -l labels_obtained_with_HARP.bin,4,201 
+
+NOTE 2: If you intend to use HARP on whole-brain tractograms obtained with other tools, e.g. MRtrix ACT tractograms, please first use the filter command with the '--harp' option. This crops the ends of the streamlines to ensure that the end points are correctly classified by HARP. With '--harp_keep all', implausible streamlines are also kept, so that they can be labelled, e.g: 
+
+trekker filter input_tractogram_obtained_with_MRtrix_ACT.tck -o cropped_tractogram.trx --harp surface_created_with_prepHarp.vtk --harp_keep all 
+trekker harp cropped_tractogram.trx surface_created_with_prepHarp.vtk harp_labels.bin 
+
+REFERENCES:
+
+[Leserri2026] Leserri S, Rockland K.S., Aydogan D.B., “HARP: Hierarchical anatomical refinement of pathways for whole-brain tractography” (under review) 2026 
+
+[Leserri2024] Leserri S, Aydogan D.B., “HARP: Hierarchical anatomical refinement of pathways in tractography”, Proceedings of the 32nd Annual Meeting of the International Society of Magnetic Resonance in Medicine (ISMRM) 2024, doi: 10.58530/2024/2160.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image crop
+crops an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image crop [OPTIONS] <input_image> <output_image>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz, .mgh, .mgz)
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i INT x 2                  First and last slices for the first dimension
+  -j INT x 2                  First and last slices for the second dimension
+  -k INT x 2                  First and last slices for the third dimension
+  -t INT x 2                  First and last volumes for the fourth dimension
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Slices are selected for each dimension with the first and the last slice, which start from 1. For example, "-j 11 20" selects from the 11th to the 20th slice of the second dimension. All slices are selected for dimensions that are not specified. Voxels stay at the same position in real space.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image isosurface
+creates a surface mesh from an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image isosurface [OPTIONS] <input_image> <output_surface>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz, .mgh, .mgz)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i,--isovalue FLOAT         Value of the image on the surface, e.g., 0.5
+  -l,--label INT              Label to create the surface for, e.g., 1. The surface is smooth and closed, and only covers the largest connected component.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+The surface is created with the marching cubes algorithm. It either passes through the points where the image has the value given with --isovalue, or surrounds the voxels that have the label given with --label.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image map2surf
+maps image values on a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image map2surf [OPTIONS] <input_image> <input_surface_mesh> <output_surface_mesh> <field_name>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz, .mgh, .mgz)
+  <input_surface_mesh> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface_mesh> TEXT REQUIRED
+                              Output surface mesh (.vtk)
+  <field_name> TEXT REQUIRED  Field name to use when writing the values on the surface mesh
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i,--inflate FLOAT          Moves the vertices along the surface normals by this distance (mm) before mapping. Vertices are also moved in the output. Use negative values to move inwards. Default=0
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Image values are linearly interpolated at the vertices of the surface mesh, and written as a field. The field has one value for each volume of 4 dimensional images. Values are zero outside the image.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image map2track
+maps image values on a tractogram
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image map2track [OPTIONS] <input_image> <input_tractogram> <output_file_name>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz)
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx,.vtk, .tck, .trk)
+  <output_file_name> TEXT REQUIRED
+                              Output file name. Output is a float32 type binary file.
+
+Options:
+  -h,--help                   Print this help message and exit
+  --SH                        Treat the image as a 4D spherical harmonics image.
+  --SF                        Treat the image as a 4D spherical function image.
+  --SF_smoothing FLOAT        Apply spherical smoothing before using the spherical function.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image math
+applies a mathematical operator on an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image math [OPTIONS] <input_image> <operator>...
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz, .mgh, .mgz)
+  <operator> TEXT ... REQUIRED
+                              One of the following operators: add <val/img>, sub <val/img>, mult <val/img>, div <val/img>, pow <val>, abs, sqrt, norm, normalize, dilate, erode, conn, stats_min_max, thresh <min max>, clamp <min max>, rescaleToRange <min max>
+
+Options:
+  -h,--help                   Print this help message and exit
+  -o,--output TEXT            Output image (.nii, .nii.gz). Required for all operators except stats_min_max.
+  -d,--dataType TEXT          Output datatype. Options are: UINT8, INT8, UINT16, INT16, UINT32, INT32, UINT64, INT64, FLOAT32, FLOAT64, FLOAT128. Default is INT32 for conn, and the datatype of the input for others. If the input has integers, then the default for sqrt, norm and normalize is FLOAT32. Values are rounded for integer types.
+  -c,--connectivity INT       Type of 3D connectivity for dilate, erode and conn. Options are: 6, 18, 27. Default=6
+  --ignorezeros               Ignores zeros for stats_min_max and rescaleToRange
+  --ignorenans                Ignores nan values for stats_min_max. This is the default. Use --ignorenans=false to disable it.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Operators that work with an image or a number are: add, sub, mult, div. The images must have the same dimensions.
+
+Operators that work with a number are: pow.
+
+Operators that don't have any arguments are:
+  abs, sqrt
+  norm          : length of the vector in each voxel of a 4 dimensional image
+  normalize     : makes the length of the vector in each voxel 1
+  dilate, erode : morphological operators
+  conn          : labels the connected components
+  stats_min_max : displays the minimum and the maximum values. There is no output image.
+
+Operators that work with a minimum and a maximum value are:
+  thresh         : 1 for values that are within the range, 0 for others
+  clamp          : limits the values to the range
+  rescaleToRange : linearly scales the values to the range
+
+Example: trekker image math input.nii.gz thresh 0.2 1 -o output.nii.gz
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image pad
+pads an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image pad [OPTIONS] <input_image> <output_image>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz, .mgh, .mgz)
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i INT x 2                  Number of slices to add before and after the first dimension
+  -j INT x 2                  Number of slices to add before and after the second dimension
+  -k INT x 2                  Number of slices to add before and after the third dimension
+  -t INT x 2                  Number of volumes to add before and after the fourth dimension
+  -p,--padValue FLOAT         Padding value. Default=0
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Adds slices around an image. For example, "-p NAN -j 1 4" adds one slice before the first slice of the second dimension, and four slices after the last one. Values of these slices are NAN. Voxels of the input stay at the same position in real space.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image resample
+resamples an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image resample [OPTIONS] <input_image> <output_image>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image (.nii, .nii.gz, .mgh, .mgz)
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz, .mgh, .mgz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -t,--template TEXT:FILE     Template image. Output has the same voxel grid, i.e., dimensions, position and orientation.
+  --templateUpsample FLOAT    Upsampling factor for the voxel grid of the template image. Default=1
+  -b,--bbox FLOAT x 6         Bounding box of the output: <x_min x_max y_min y_max z_min z_max>. The voxel dimensions can be added with one value for isotropic voxels, or with three values. Default is 1 mm isotropic.
+  --voxDim FLOAT              Voxel dimensions of the output. Can be one value for isotropic voxels, or three values. This is the default option with 1 mm isotropic voxels.
+  -d,--dataType TEXT          Output datatype. Options are: UINT8, INT8, UINT16, INT16, UINT32, INT32, UINT64, INT64, FLOAT32, FLOAT64, FLOAT128. Default is the datatype of the input. Values are rounded for integer types.
+  -i,--interp TEXT            Interpolation method. Options are: NEAREST, LINEAR. Default=LINEAR. Use NEAREST for label images.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+The voxel grid of the output can be defined with a template image, with a bounding box, or with the voxel dimensions. Values are 0 outside the input image.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image sf2sh
+converts a spherical function image to a spherical harmonics image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image sf2sh [OPTIONS] <input_image> <list_of_directions> <output_image>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image with 4 dimensions (.nii, .nii.gz)
+  <list_of_directions> TEXT:FILE REQUIRED
+                              Text file with the x, y and z components of one direction on each line
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -s,--smoothing FLOAT        Spherical smoothing in degrees. Opposite directions are assumed to be the same. Default=0
+  -p,--power FLOAT            Power to apply on the values. Default=1
+  -o,--shOrder INT            Order of spherical harmonics expansion. Default=8
+  --normalize                 Divides the image with its largest absolute value
+  -i,--ignoreOddCoefs         Ignores the odd coefficients
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Each volume of the input has the values of the spherical function along one direction. The optional processing steps are done in the following order: power, normalization, smoothing.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## image sh2sf
+converts a spherical harmonics image to a spherical function image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 image sh2sf [OPTIONS] <input_image> <list_of_directions> <output_image>
+
+Positionals:
+  <input_image> TEXT:FILE REQUIRED
+                              Input image with 4 dimensions (.nii, .nii.gz)
+  <list_of_directions> TEXT:FILE REQUIRED
+                              Text file with the x, y and z components of one direction on each line
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Each volume of the output has the values of the spherical function along one direction. Values are multiplied with the area of each direction, i.e., 4*pi divided by the number of directions.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## info
+displays information about input file
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 info [OPTIONS] <input>
+
+Positionals:
+  <input> TEXT:FILE REQUIRED  Input file
+
+Options:
+  -h,--help                   Print this help message and exit
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## merge
+merges tractograms or surface meshes
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 merge [OPTIONS] <output>
+
+Positionals:
+  <output> TEXT REQUIRED      Output tractogram (.trx, .vtk, .tck) or surface mesh (.vtk, .gii). It can't be one of the included files, also when it matches a wildcard. Use --exclude in that case.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i,--include TEXT ... REQUIRED
+                              List of files or wildcards to include in the output. They must be either all tractograms (.trx, .vtk, .tck, .trk) or all surface meshes (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm), e.g.1. inp1.vtk inp2.tck, e.g.2. inp*.vtk, e.g.3. inp1*.tck inp2*.vtk
+  -e,--exclude TEXT ...       List of files or wildcards to exclude. These files are excluded even if they match the input wildcards
+  -g,--glue                   Glues the boundaries of two open surface meshes. Requires exactly two surface meshes, without wildcards or the --exclude option.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Inputs can be tractograms or surface meshes, which are detected automatically. Only the meshes are merged for surfaces. Fields of the input surfaces are not written to the output.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## prepHarp
+prepares the anatomical segmentation for HARP (experimental)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 prepHarp [OPTIONS] <Freesurfer_folder> <output>
+
+Positionals:
+    <Freesurfer_folder> TEXT:DIR REQUIRED           Path to Freesurfer folder
+    <output> FILE REQUIRED                          Output segmentation. This must be a .vtk file for
+                                                    surfaces, and a .nii or .nii.gz file for images.
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --level INT:INT in [1 - 2]                      HARP level of the regions. It can be 1 (tissue
+                                                    types) or 2 (parts of the tissues, e.g. left and
+                                                    right). Default: 2
+    --type TEXT:{surface,image}                     Type of the output. It can be "surface" or
+                                                    "image". Default: surface
+    --abnormality TEXT:FILE                         Path to abnormality mask/surface to include in the
+                                                    output (.nii, .nii.gz, .vtk, .gii). In images, it
+                                                    does not replace gray matter, subcortex and brain
+                                                    stem.
+    --fslFirst TEXT:DIR                             Use FSL First results for subcortical and
+                                                    brainstem surfaces. Only for surfaces.
+    --cereDistThresh FLOAT                          Distance threshold from the brain stem to separate
+                                                    cerebellar white matter. Only for surfaces.
+                                                    Default: 0.5 mm
+    --enlargeBrainStem FLOAT                        Enlarge or shrink brain stem. Only for surfaces.
+                                                    Default: 5 mm
+    --faceArea FLOAT                                Average area of output triangles. Only for
+                                                    surfaces. Default: 0.25 mm^2
+    -n,--numberOfThreads INT:INT in [0 - 2147483647]
+                                                  Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Prepares an anatomical segmentation that has the regions of HARP (Hierarchical Anatomical Refinement of Pathways), from a Freesurfer folder.
+
+The output is either a surface or an image, which is selected with --type:
+
+  surface: One .vtk file with the closed surfaces of all regions. The vertex field 'harp' has the number of the region.
+
+  image: Integer image, where each voxel has the number of its region. It is made from the voxels of mri/aparc+aseg.mgz and has the same grid. This is much faster but less accurate, because regions can not be finer than the voxels.
+
+The regions are selected with --level. Level 1 has the tissue types, which have numbers with one digit. At level 2, GM, SUB and WM are replaced with their parts, which have numbers with three digits:
+
+    1: BG (background, i.e. outside of the brain)
+    2: GM (gray matter)
+    3: SUB (subcortical gray matter)
+    4: BS (brain stem)
+    5: WM (white matter)
+    6: CSF (cerebrospinal fluid)
+    7: ABN (abnormality)
+    8: OTH (other)
+  201: LN_GM (left neocortical gray matter)
+  202: RN_GM (right neocortical gray matter)
+  203: CER_GM (cerebellar gray matter)
+  301: L_SUB (left subcortex)
+  302: R_SUB (right subcortex)
+  501: LN_WM (left neocortical white matter)
+  502: RN_WM (right neocortical white matter)
+  503: CER_WM (cerebellar white matter)
+
+ABN is available only with the --abnormality option. OTH is available only in images, for vessels and for hypointensities outside of white matter. In images, voxels that are not in any region are 0.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## prepSuperpeaks
+generates surface based priors for superficial fiber tracking (experimental)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 prepSuperpeaks [OPTIONS] [<Freesurfer_folder>]
+
+Positionals:
+    <Freesurfer_folder> TEXT:DIR                    Path to Freesurfer folder of the subject
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --inp_surface TEXT:FILE                         If Freesurfer directory can't be provided, define
+                                                    Freesurfer white matter surface, e.g.,
+                                                    /surf/lh.white
+    --inp_pial TEXT:FILE                            If Freesurfer directory can't be provided, define
+                                                    Freesurfer pial surface for --extendToGM, e.g.,
+                                                    /surf/lh.pial
+    --inp_ref_image TEXT:FILE                       If Freesurfer directory can't be provided, define
+                                                    Freesurfer reference image for space conversion,
+                                                    e.g., /mri/orig.mgz
+    --inp_labels TEXT:FILE                          If Freesurfer directory can't be provided, define
+                                                    Freesurfer surface labels, e.g.,
+                                                    /label/lh.cortex.label
+    --out_labels TEXT                               Output white matter labels (.nii, .nii.gz)
+    --out_dist TEXT                                 Output white matter distance (.nii, .nii.gz)
+    --out_depth TEXT                                Output white matter depth (.nii, .nii.gz)
+    --out_superpeaks TEXT                           Output superpeaks (.nii, .nii.gz)
+    --out_superbias TEXT                            Output superbias (.nii, .nii.gz). It goes from 1
+                                                    at the cortex to 0 at deep white matter, and it is
+                                                    NaN outside superficial white matter. With
+                                                    --extendToGM, it is 1 in cortical gray matter.
+    --out_WM_surf TEXT                              Output white matter surface with removed middle
+                                                    sagittal portion (.vtk)
+    --out_deepWM_surf TEXT                          Output deep white matter surface with removed
+                                                    middle sagittal portion (.vtk)
+    --sulcalDepth FLOAT                             determines WM_SULCAL_FUNDUS. Default: 5 mm
+    --wallDepth FLOAT                               determines WM_SULCAL_WALL and WM_GYRAL_CROWN.
+                                                    Default: 1 mm
+    --minSup FLOAT                                  superficial WM will be at least this thick.
+                                                    Default: 1 mm
+    --maxSup FLOAT                                  determines how thick superficial WM can be. White
+                                                    matter is superficial where it is thinner than a
+                                                    round bundle with this radius. Default: 5 mm
+    --extendToGM                                    Continues superpeaks through cortical gray matter,
+                                                    along the straight lines between the matching
+                                                    points of Freesurfer's white matter and pial
+                                                    surfaces. There, superbias is 1 and the label is
+                                                    7.
+    -t,--template TEXT:FILE                         Input template image (.nii/.nii.gz). Default:
+                                                    Freesurfer reference image, or /mri/orig.mgz if
+                                                    Freesurfer directory is defined.
+    --voxDim FLOAT                                  Isotropic voxel dimension of the output images.
+                                                    Default: Voxel dimension of the template image.
+    -n,--numberOfThreads INT:INT in [0 - 2147483647]
+                                                  Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+prepSuperpeaks output can be used for improved superficial fiber tracking using the track command.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## purifibre
+purifibre removes spurious streamlines from tractograms
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 purifibre [OPTIONS] <input_tractogram> <output_tractogram>
+
+Positionals:
+    <input_tractogram> :FILE REQUIRED               Input tractogram (.trx, .vtk, .tck, .trk)
+    <output_tractogram> FILE REQUIRED               Output tractogram (.trx, .vtk, .tck)
+
+Options:
+    -h,--help                                       Print this help message and exit
+    -t,--trim FLOAT                                 Trim excludes ends of streamlines from being
+                                                    analyzed. E.g., when trim is 10, 90% of the
+                                                    streamline is analyzed. 5% of the streamline
+                                                    length from each end is excluded from the
+                                                    computation. Default: 10.
+    -p,--purify FLOAT                               Percentage of streamlines to remove from the
+                                                    tractogram. Default: 5.
+    --voxDim FLOAT                                  Isotropic voxel dimension for sTODI computation.
+                                                    Default: 4.
+    --anisotropicSmoothing [FLOAT,INT]              Standard deviation of the Gaussian kernel (in mm),
+                                                    and computation density for anisotropic smoothing
+                                                    (number of streamlines). E.g. when set to 2 100,
+                                                    smoothing is done using 100 streamlines randomly
+                                                    distributed around each streamline using a
+                                                    Gaussion distribution with standard deviation of 2
+                                                    mm. Default=0 0.
+    --sphericalSmoothing FLOAT                      Amount of sTODI spherical smoothing. Default: 15.
+    --save_fico TEXT                                Saves a .vtk formatted copy of input tractogram
+                                                    with FICO values written as a field.
+    -n,--numberOfThreads INT:INT in [0 - 2147483647]
+                                                  Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Purifibre computes a smoothed Track Orientation Density Image (TODI) to measure how well each streamline aligns with the collective organization of its neighbors, assigning a Fiber Coupling (FICO) score based on the streamline's least aligned segment (minimum SECO). It then filters the tractogram by removing a user-defined percentage of streamlines with the lowest FICO scores, thereby eliminating spatially incoherent "spurious" fibers.
+
+REFERENCES:
+
+[Aydogan2022] Aydogan D.B., “Fiber coupling (FICO) measure using anisotropic smoothing of track orientation density images for tractogram filtering”, ISMRM 2022
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## report
+writes a report for quality control (.html)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 report [OPTIONS] <input_tractogram> <output_report>
+
+Positionals:
+    <input_tractogram> TEXT:FILE REQUIRED           Input tractogram (.trx, .vtk, .tck, .trk)
+    <output_report> TEXT REQUIRED                   Output report (.html)
+
+Options:
+    -h,--help                                       Print this help message and exit
+    --harp TEXT:FILE                                Anatomical segmentation created with prepHarp
+                                                    (.vtk, .nii, .nii.gz)
+    --cortex TEXT:FILE                              Surface between cortical white and gray matter
+                                                    (.vtk, .gii). By default, this is taken from the
+                                                    --harp surface.
+    --subcortex TEXT:FILE                           Surface of the subcortex (.vtk, .gii). By default,
+                                                    the subcortex in the --harp surface is used.
+    --outline TEXT:FILE                             Surface to draw around the streamlines in the 3D
+                                                    view (.vtk, .gii). By default, the white matter
+                                                    and brain stem in the --harp surface are used, or
+                                                    the --cortex surface.
+    --json TEXT:FILE                                Tracking details written by the track command
+                                                    (.json). By default, the .json file next to the
+                                                    tractogram is used if there is one with the same
+                                                    name.
+    --voxDim FLOAT:POSITIVE                         Voxel dimension of the density images. Default: 2
+                                                    mm
+    --out_metrics TEXT                              Output file that only has the measurements (.json)
+    --useFastInsideTest                             If used, a faster test finds whether points are
+                                                    inside the closed surfaces of the HARP
+                                                    segmentation. By default, the winding number is
+                                                    computed for each point near the surface. Default:
+                                                    off.
+    -n,--numberOfThreads INT                        Number of threads.
+    -v,--verbose TEXT                               Verbose level. Options are
+                                                    "quiet","fatal","error","warn","info" and "debug".
+                                                    Default=info
+    -f,--force                                      Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Writes a report for the quality control of a tractogram. The report is one .html file that opens in a web browser, and it doesn't need anything else, e.g. an internet connection.
+
+The report always has the number and lengths of the streamlines, their density along three directions, and a 3D view. The other parts are shown when their inputs are given:
+
+  --harp: HARP categories, i.e. plausible connections between regions, and the rules broken by implausible streamlines. If this is a surface, streamline density and crossing angles are also shown on the cortex and subcortex.
+
+  --cortex: uses this surface for the cortex. This must be the surface between white and gray matter, e.g. from prepSuperpeaks --out_WM_surf.
+
+  --json: options and results of tracking, and why streamlines were discarded.
+
+All measurements use the original files, and they are not changed in any way. For example, values on surfaces are the same as those of the track2surf command. Streamlines and surfaces are simplified only for showing them: the 3D view has a random sample, which is always the same for the same tractogram, and each triangle that is shown has the mean of the original ones that it covers.
+
+The fraction of the surface area that has streamlines depends on the sizes of the triangles and the number of streamlines, so it can be compared only if these are similar.
+
+Reports have the names of the files, but not their folders.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## resample
+resamples streamlines in a tractogram
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 resample [OPTIONS] <input_tractogram> <output_tractogram>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <output_tractogram> TEXT REQUIRED
+                              Output tractogram (.trx, .vtk, .tck)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -s,--stepSize FLOAT         Resampling is done based on the given step size. The last segment of a streamline might have a shorter step size.
+  -c,--stepCount INT          Resampling is done so each streamline has the same number of points.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## select
+selects streamlines from a tractogram
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 select [OPTIONS] <input_tractogram> <output_tractogram>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <output_tractogram> TEXT REQUIRED
+                              Output tractogram (.trx, .vtk, .tck)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -s,--selection TEXT         File with binary values that mark selected streamlines with 1 and others with 0
+  -l,--label TEXT ...         Select streamlines given a binary (uint16, int32 or int64) file and a list of labels, e.g. labels.bin,10,223,3232. The file has one label for each streamline. Labels from the harp command have two numbers in any order, e.g. labels.bin,4,201,-4,0 selects the streamlines with the labels 4,201 and -4,0.
+  -r,--random INT             Random tractogram file creating. One input required, total count for random lines
+  -o,--ordered INT x 2        Ordered tractogram file creating. Two inputs required, begin and end index
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface splitConnectedComponents
+splits a surface mesh into its connected components
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface splitConnectedComponents [OPTIONS] <input_surface> <output_prefix>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_prefix> TEXT REQUIRED
+                              Output prefix. Files are named as <output_prefix>_1.vtk, <output_prefix>_2.vtk, etc. If the input is a .gii file, then the outputs are also .gii files.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface extractFSannotTable
+extracts the color table and anatomical labels from a Freesurfer .annot file
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface extractFSannotTable [OPTIONS] <input_annot> <output_file>
+
+Positionals:
+  <input_annot> TEXT:FILE REQUIRED
+                              Input .annot file
+  <output_file> TEXT REQUIRED Output text file. Each row has the code, name, and the red, green and blue values of a label, separated with spaces.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface shiftVerticesBetweenSurfaces
+shifts vertices of the first surface towards the second surface
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface shiftVerticesBetweenSurfaces [OPTIONS] <input_surface_1> <input_surface_2> <output_surface>
+
+Positionals:
+  <input_surface_1> TEXT:FILE REQUIRED
+                              First surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <input_surface_2> TEXT:FILE REQUIRED
+                              Second surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -s,--shift FLOAT REQUIRED   Shift amount. 0 gives the first surface, 1 gives the second surface, and values in between give surfaces that are proportionally between them. Shift can also be negative or larger than 1.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface removeVertices
+removes vertices from a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface removeVertices [OPTIONS] <input_surface> <output_surface>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  --mask TEXT:FILE            Mask file. Can be a Freesurfer .annot file, or a binary file with one 32-bit integer for each vertex.
+  --field TEXT                Name of the field to use as mask (.vtk only)
+  -l,--label INT              Label to remove from the mask or the field
+  -r,--range [FLOAT,FLOAT]    Value range to remove from the mask or the field, e.g., --range 0.5 1
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Either the --mask or the --field option is required. If neither --label nor --range is used, then all the vertices with non-zero values are removed. Faces are kept only if all their vertices are kept. If the field belongs to faces, then the selection is averaged on the vertices.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface selectVertices
+selects vertices from a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface selectVertices [OPTIONS] <input_surface> <output_surface>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  --mask TEXT:FILE            Mask file. Can be a Freesurfer .annot file, or a binary file with one 32-bit integer for each vertex.
+  --field TEXT                Name of the field to use as mask (.vtk only)
+  -l,--label INT              Label to select from the mask or the field
+  -r,--range [FLOAT,FLOAT]    Value range to select from the mask or the field, e.g., --range 0.5 1
+  --IDs INT ...               Labels to select from the mask or the field, separated with commas, e.g., 1,2,3
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Either the --mask or the --field option is required. If none of the --label, --range and --IDs options are used, then all the vertices with non-zero values are selected. Faces are kept only if all their vertices are kept. If the field belongs to faces, then the selection is averaged on the vertices.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface replaceVertices
+replaces vertices of the first surface mesh with those of the second one
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface replaceVertices [OPTIONS] <input_surface_1> <input_surface_2>
+
+Positionals:
+  <input_surface_1> TEXT:FILE REQUIRED
+                              First surface mesh (.vtk). The file is modified in place, which requires the --force option.
+  <input_surface_2> TEXT:FILE REQUIRED
+                              Second surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of the first surface mesh
+
+
+------------------------------------------------------------
+
+Description:
+
+Faces and fields of the first surface mesh are kept.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface remesh
+remeshes a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface remesh [OPTIONS] <input_surface> <output_surface>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  --vertexCount INT           Vertex count in the remeshed surface
+  --faceArea FLOAT            Average face area of the remeshed surface
+  -x FLOAT                    Vertex count in the remeshed surface will be x times the vertex count in the input mesh
+  -t,--template TEXT:FILE     Template surface to approximately match the average area of a face
+  -s,--smooth INT             Number of Laplacian smoothing iterations for face normals. This does not smooth the mesh itself, but it is needed particularly for anisotropic remeshing. Default=1.
+  -a,--anisotropy FLOAT       Anisotropy factor. Default=0.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+Only one of the --vertexCount, --faceArea, -x and --template options can be used. If none of them are used, then the vertex count of the input mesh is used.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface repair
+repairs a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface repair [OPTIONS] <input_surface> <output_surface>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  --removeSmallConnectedComponents FLOAT
+                              Removes connected components whose areas are smaller than the given value. If no value is given, all components except the largest are removed.
+  --fillHoles FLOAT           Fills all holes whose areas are smaller than the given value. If no value is given, all holes except the largest are filled.
+  --removeSmallFaces FLOAT    Removes faces whose areas are smaller than this value. Default=0.
+  -w,--watertight             Iteratively fills the mesh to enforce a watertight surface
+  -o,--singleOpen             Keeps the largest component with a single hole
+  -c,--singleClosed           Keeps the largest component and closes all the holes
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface smooth
+smooths a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface smooth [OPTIONS] <input_surface> <output_surface>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i,--iterations INT:NONNEGATIVE
+                              Number of Laplacian smoothing iterations. Default=1.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface flipNorm
+flips the directions of the normal vectors of a surface mesh
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface flipNorm [OPTIONS] <input_surface> [<output_surface>]
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT       Output surface mesh (.vtk, .gii). If it is not given, the input is overwritten, which requires the --force option.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface inflate
+moves vertices in the direction of the surface normals
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface inflate [OPTIONS] <input_surface> <output_surface>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface> TEXT REQUIRED
+                              Output surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i,--inflate FLOAT REQUIRED Amount to move the vertices in the direction of the surface normals. Negative values deflate the surface.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface splitWithPlane
+splits a surface mesh into two with a plane
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface splitWithPlane [OPTIONS] <input_surface> <output_surface_1> <output_surface_2>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_surface_1> TEXT REQUIRED
+                              Output surface mesh that is in front of the plane (.vtk, .gii)
+  <output_surface_2> TEXT REQUIRED
+                              Output surface mesh that is behind the plane (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  --point FLOAT x 3 REQUIRED  A point on the plane, e.g., --point 10 -5 20
+  --normal FLOAT x 3 REQUIRED Plane normal, e.g., --normal 0 0 1
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface map2image
+maps a surface mesh on an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface map2image [OPTIONS] <input_surface> <output_image>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <output_image> TEXT REQUIRED
+                              Output image (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -t,--template TEXT:FILE     Template image (.nii, .nii.gz), which must have isotropic voxels
+  -m,--mode TEXT              Options are: "mask", "boundary", "mask+boundary", "pvf" (partial volume fractions), "edt" (Euclidean distance transform), "mat" (medial axis transform), "mis" (the radius of maximal inscribed sphere). Default="mask+boundary".
+  --fieldName TEXT            Name of the field to write on the image (.vtk only). Field must be 1 dimensional and have integer values.
+  --voxDim FLOAT              Isotropic voxel dimension of the output image, if a template is not used. Default=1.
+  --is2D                      Ignore the 3D region covered by the surface and use only the mesh
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface calcFiberFlux
+computes fiber flux through a surface mesh (.vtk only)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface calcFiberFlux [OPTIONS] <input_surface> <input_FOD> <field_name>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk). The file is modified in place.
+  <input_FOD> TEXT:FILE REQUIRED
+                              Input FOD image (.nii, .nii.gz)
+  <field_name> TEXT REQUIRED  Name to use for the flux fields, which are written as face_<field_name> and vertex_<field_name>
+
+Options:
+  -h,--help                   Print this help message and exit
+  --inflate FLOAT             Computes the flux after moving the vertices in the direction of the surface normals by the given amount. The mesh itself is not modified. Default=0.
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing fields
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## surface curvature
+computes Gaussian and mean curvatures of a surface mesh (.vtk only)
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 surface curvature [OPTIONS] <input_surface> <field_name>
+
+Positionals:
+  <input_surface> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk). The file is modified in place.
+  <field_name> TEXT REQUIRED  Name to use for the curvature fields. Gaussian and mean curvatures are written as <field_name>_K and <field_name>_H.
+
+Options:
+  -h,--help                   Print this help message and exit
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing fields
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## track
+fiber tracker
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 track [OPTIONS]
+
+Options:
+    -h,--help                                       Print this help message and exit
+[Option Group: ============== GENERAL OPTIONS ==============]
+  Positionals:
+      <FOD> TEXT ... REQUIRED                         Input FOD image (.nii, .nii.gz). Trekker supports
+                                                      both symmetric and asymmetric FODs, i.e. spherical
+                                                      harmonics with both even and odd orders.
+  Options:
+      -o,--output FILE REQUIRED                       Output tractogram (.trx, .vtk, .tck)
+      --saveSeedIndexField                            Save seed indices as tractogram field. Available
+                                                      only for binary vtk output.
+      -a,--ascii                                      Write ASCII output (.vtk only)
+      -w,--writeStepSize FLOAT|FILE|FLOAT,FILE        Because stepSize might be very small, it might not
+                                                      be desirable to save each step of propagation in
+                                                      the output. writeStepSize enables skipping of a
+                                                      number of steps before saving them. This parameter
+                                                      does not change the propagation algorithm,
+                                                      internally Trekker always walks with the specified
+                                                      --stepSize. Default: the distance between the
+                                                      output tracks is 0.5 x the smallest of the FOD
+                                                      voxel dimensions.
+      --report                                        Also writes a report for quality control (.html),
+                                                      next to the output with the same name. This is the
+                                                      same report that the report command writes. With a
+                                                      --harp surface, it also shows the cortex and
+                                                      subcortex.
+      -n,--numberOfThreads INT                        Number of threads.
+      --useCuda                                       If used, tracking is done on an NVIDIA GPU, which
+                                                      is much faster when there are many streamlines.
+                                                      Pathway rules are still checked on the CPU.
+                                                      Available only if Trekker was built with CUDA.
+                                                      Default: off.
+      -v,--verbose TEXT                               Verbose level. Options are
+                                                      "quiet","fatal","error","warn","info" and "debug".
+                                                      Default=info
+      -f,--force                                      Force overwriting of existing file
+[Option Group: ========== FIBER TRACKING OPTIONS ===========]
+  [Option Group: ALGORITHM PARAMETERS]
+    Options:
+        --stepSize FLOAT|FILE|FLOAT,FILE                Step size. Default=1/40 x the smallest of the FOD
+                                                        voxel dimensions.
+        --minRadiusOfCurvature FLOAT|FILE|FLOAT,FILE    Minimum radius of curvature. Default=1/2 x the
+                                                        smallest of the FOD voxel dimensions.
+        --minDataSupport FLOAT|FILE|FLOAT,FILE          Threshold for minimum data support. For PTT
+                                                        algorithm this is minimum FOD threshold.
+                                                        Default=0.05.
+        --dataSupportExponent FLOAT|FILE|FLOAT,FILE     Data support to the power dataSupportExponent is
+                                                        used for rejection sampling. Default=1.
+        --orderOfDirections TEXT                        Switches direction of FOD. By default XYZ is
+                                                        assumed (no change). A lower case can be used to
+                                                        switch the direction, e.g., xYZ switches the sign
+                                                        of the first component. The order of components
+                                                        can be changed as well, e.g., yXz switches the
+                                                        sign of the second component while replacing it
+                                                        with the first, at the same time the sign of the
+                                                        last component is also changed.
+        --dontDiscretizeFod                             Turns off FOD discretization. For faster tracking,
+                                                        Trekker by default will discretize the FOD on a
+                                                        sphere (using 2076 points for symmetric functions
+                                                        and 1004 points for asymmetric functions).
+        --runTimeLimit INT                              Sets the maximum allowed duration in minutes for
+                                                        Trekker to continue tracking. Tracking stops when
+                                                        time limit is reached. When tracking stops due to
+                                                        time limit, all the streamlines that are computed
+                                                        so far are written to the disk.
+        --idleTimeLimit INT                             Sets the maximum allowed duration in minutes from
+                                                        the computation of the last successful streamline,
+                                                        i.e., if no new streamlines were computed within
+                                                        this time, Trekker stops. Default=2.
+  [Option Group: SAMPLING PARAMETERS]
+    Options:
+        --maxEstInterval INT|FILE|INT,FILE              For random sampling, an estimate for the maximum
+                                                        posterior probability is needed. If set to n, this
+                                                        estimate is computed at every n^th step.
+                                                        Default=1.
+        --initMaxEstTrials INT|FILE|INT,FILE            Number of trials done for the estimation of
+                                                        maximum posterior probability during
+                                                        initialization. Default: 100.
+        --propMaxEstTrials INT|FILE|INT,FILE            Number of trials done for the estimation of
+                                                        maximum posterior probability during propagation.
+                                                        Default: 20.
+        --maxSamplingPerStep INT|FILE|INT,FILE          Maximum number of random sampling to select an
+                                                        acceptable candidate for propagation. Tracking
+                                                        stops if a suitable candidate cannot be found
+                                                        after this many attempts. Default: 1000.
+        --useBestAtInit                                 If used, during initialization, random sampling is
+                                                        skipped and the candidate that has the largest
+                                                        data support is used for propagation. Default:
+                                                        off.
+        --useLegacySampling                             If used, during propagation, random sampling will
+                                                        be done using rejection sampling. Default: off.
+        --samplingQuality INT                           Integer value between 1 and 7 that controls the
+                                                        quality of sampling. Default=2.
+  [Option Group: PTT PROBE PARAMETERS]
+    Options:
+        --probeLength FLOAT|FILE|FLOAT,FILE             Length of the probe. Default=1/4 x the smallest of
+                                                        the FOD voxel dimensions.
+        --probeRadius FLOAT|FILE|FLOAT,FILE             Radius of the probe. Default=0.
+        --probeCount INT|FILE|INT,FILE                  probeCount determines the number of parallel lines
+                                                        used to model the cylinder. Default: 1 if
+                                                        probeRadius=0, 4 if probeRadius≠0.
+        --probeQuality INT|FILE|INT,FILE                This parameter sets the number of segments to
+                                                        split the cylinder along the length of the probe.
+                                                        Default=4.
+        --ignoreWeakLinks FLOAT                         If the individual data support (FOD amplitude
+                                                        along the direction of the segment) for any of the
+                                                        points in the probe is lower than what is
+                                                        specified with this parameter, this candidate
+                                                        probe is ignored. Default: 0.
+  [Option Group: SEEDING PARAMETERS]
+    Options:
+        -s,--seed TEXT ...                              Seed definition
+        --discard_seed TEXT ...                         If a seed point falls into this region, it will be
+                                                        discarded. The region can be followed by its
+                                                        options, e.g. "surf.vtk 0.5 2D". Repeat
+                                                        --discard_seed to use several regions.
+        --skipSeed                                      Does not output the points that are within seed
+                                                        region
+        --seed_trials INT                               Sets the maximum number of attempts to generate
+                                                        streamline from the seed point. Default=1.
+        --seed_count INT                                Number of streamlines to compute. Seeds are random
+                                                        points in the seed region. Streamlines that are
+                                                        discarded or fail are not counted, so tracking
+                                                        continues until there are enough streamlines, or a
+                                                        time limit is reached.
+        --seed_density FLOAT                            Density of seeds. If seed is an image, density is
+                                                        the number of seeds per mm^3. For closed surfaces
+                                                        too, density is the number of seeds per mm^3. For
+                                                        open surfaces, and surfaces that are used with 2D,
+                                                        it is the number of seeds per mm^2.
+        --seed_surf_faceDensity TEXT ...                Seed density for each face of the input seed
+                                                        surface. Needs a file name and its data type,
+                                                        which can be int or float for binary files, or
+                                                        ascii for text files, e.g. density.txt ascii. Used
+                                                        only for open surfaces, and surfaces that are used
+                                                        with 2D.
+        --seed_surf_vertDensity TEXT ...                Seed density for each vertex of the input seed
+                                                        surface. Needs a file name and its data type,
+                                                        which can be int or float for binary files, or
+                                                        ascii for text files, e.g. density.txt ascii. Used
+                                                        only for open surfaces, and surfaces that are used
+                                                        with 2D.
+        --seed_surf_fieldDensity TEXT                   The given field in the input seed surface will be
+                                                        used to set seed density. Used only for open
+                                                        surfaces, and surfaces that are used with 2D.
+        --seed_surf_useSurfNorm                         Surface normals will be used as the initial
+                                                        direction. Used only for open surfaces, and
+                                                        surfaces that are used with 2D.
+[Option Group: ============== PATHWAY OPTIONS ==============]
+  Options:
+      -p,--pathway TEXT ...                           Pathway rules. (See below for details.)
+      --minlength FLOAT                               Minimum length of output streamlines. Default=0
+      --maxlength FLOAT                               Maximum length of output streamlines.
+                                                      Default=infinite
+      --oneSided                                      If enabled tracking is done only towards one
+                                                      direction. Default=OFF
+      --stopAtMax                                     If used, propagation stops when maxlength is
+                                                      reached, and the streamline is written in the
+                                                      output. By default, streamlines that reach
+                                                      maxlength are discarded.
+      --inOrder                                       If enabled all pathway requirements are going to
+                                                      be satisfied in the order that they are input to
+                                                      Trekker. If the rules have no side (_A or _B), all
+                                                      of them are used on the same side of the seed
+      --useFastInsideTest                             If used, a faster test finds whether points are
+                                                      inside the closed surfaces of the pathway rules,
+                                                      the seed and --harp. By default, the winding
+                                                      number is computed for each point near the
+                                                      surface. Default: off.
+      --harp TEXT:FILE                                Whole-brain tractography using the anatomical
+                                                      segmentation created with prepHarp (.vtk, .nii,
+                                                      .nii.gz). It is used for seeding, for stopping the
+                                                      streamlines, and for discarding the implausible
+                                                      ones using HARP. Seeding options are ignored.
+      --harp_keep CLASSES Needs: --harp               Selects which streamlines to keep. This is a comma
+                                                      separated list of connections and rules, e.g.
+                                                      LN_GM-RN_GM,trj1. Connections include the parts of
+                                                      the regions, e.g. GM-BS includes LN_GM-BS, and ANY
+                                                      or UNKNOWN can also be used as a region. Other
+                                                      options are plausible, implausible and all. See
+                                                      the harp command for the names. Default=plausible
+      --intracortical Needs: --harp                   Performs tractography also within gray matter
+                                                      (GM). Streamlines do not stop when they enter it,
+                                                      but before they exit it. Seeds can also be in this
+                                                      region. Requires --harp.
+      --cranial Needs: --harp                         Performs tractography also outside of the brain
+                                                      (BG), e.g. for cranial nerves. Streamlines do not
+                                                      stop when they enter it, but before they exit it.
+                                                      Seeds can also be in this region. Requires --harp.
+      --subcortical_deadend Needs: --harp             Streamlines stop before they exit subcortical gray
+                                                      matter (SUB). By default, they can pass through
+                                                      it. Requires --harp.
+      --abnormality_deadend Needs: --harp             Streamlines stop before they exit abnormality
+                                                      (ABN). By default, they can pass through it.
+                                                      Requires --harp.
+[Option Group: ==== SUPERFICIAL FIBER TRACKING OPTIONS =====]
+  Options:
+      --superpeaks FILE:FILE Needs: --superbias       Superpeaks image for superficial fiber tracking,
+                                                      e.g., created with prepSuperpeaks (.nii, .nii.gz).
+                                                      Only the directions of the peaks are used, not
+                                                      their lengths. Requires --superbias.
+      --superbias FILE:FILE Needs: --superpeaks       Superbias image with values between 0 and 1 (.nii,
+                                                      .nii.gz). It sets how much the superpeaks are used
+                                                      at each voxel. 0: only the FOD is used, 1: only
+                                                      the superpeaks are used. Superpeaks are not used
+                                                      where it is NaN. Parameters that can be images can
+                                                      also have two values, which are used where
+                                                      superbias is 1 (at the cortex) and 0 (next to deep
+                                                      white matter), and change linearly between them,
+                                                      e.g., --minDataSupport 0.001 0.01. If there are
+                                                      three values, the first one is used where
+                                                      superbias is NaN.
+
+
+------------------------------------------------------------
+
+Description:
+
+Pathway rules
+
+Trekker supports 12 different pathway rules for filtering streamlines, which can be defined using the --pathway or -p options:
+   • require_entry: tracks are required to enter this region
+   • require_exit: tracks are required to exit this region
+   • require_end_inside: tracks are required to end inside this region. Without an '_A' or '_B' extension, both ends must be inside.
+   • discard_if_enters: tracks are not allowed to enter this region
+   • discard_if_exits: tracks are not allowed to exit this region
+   • discard_if_ends_inside: tracks are not allowed to end inside this region
+   • stop_at_entry: tracks will stop at the point where they enter the region. The end point is at the interface. (requires seed to be defined)
+   • stop_after_entry: tracks will stop immediately after they enter the region. The end point is inside the region. (requires seed to be defined)
+   • stop_before_entry: tracks will stop just before they enter the region. The end point is outside the region. (requires seed to be defined)
+   • stop_at_exit: tracks will stop at the point where they exit the region. The end point is at the interface. (requires seed to be defined)
+   • stop_after_exit: tracks will stop immediately after they exit the region. The end point is outside the region. (requires seed to be defined)
+   • stop_before_exit: tracks will stop just before they exit the region. The end point is inside the region. (requires seed to be defined)
+
+When --inOrder option is used, 'require_entry' and 'require_exit' rules are adhered in the order that they are specified.
+
+In addition to the above pathway rules, Trekker supports the definition of seed region both for tracking and filtering, using the --seed or -s options. When a seed is defined for filtering, all the streamlines are treated as if they were computed using that region as seed, i.e., if only seed is provided without any other filtering option, the result is almost the same as the case where only 'require_entry' rule is defined.
+
+Following filtering features can only be used only when a seed is defined:
+   • Side specific filtering: the above pathway rules can be defined separately for each side of the track, using '_A' and  '_B' extensions, e.g., 'require_entry_A' or 'discard_if_ends_inside_B'. Here, seed is considered to be somewhere between the end points A and B. If one of the pathway rules is defined using the '_A' or '_B' extensions, then all the other rules must also have an '_A' or '_B' extension. The exception is 'require_end_inside', which needs a side when there is no seed.
+   • One-sided filtering: the --oneSided option can only be used when pathway rules are not side specific. When --oneSided is used, starting from the seed, only one side of the track is taken into account, the other side is ignored and it will not appear in the output.
+   • Skipping seed: the --skipSeed option can only used together with --oneSided. When --skipSeed is enabled, the output tracks only have one point that falls within the seed, and that point is one of the end points of the tracks.
+   • Using stop rules: the 'stop_at_entry', 'stop_at_exit' etc. rules can only be used when a seed is defined. They need an '_A' or '_B' extension, unless --oneSided is used.
+
+Trekker supports the following input options to define the seed and pathway rules:
+   • Sphere: e.g. '-p require_entry 1.2,2.4,33.2,4' defines a sphere using x,y,z,r notation.
+   • Image files (.nii, .nii.gz): The use of images are interpreted in six different ways:
+        1. If only an integer type image is provided, as in '-s img.nii', then it is considered as a mask that is created by thresholding values above zero. And during filtering, nearest neighbor interpolation is used.
+        2. If only a floating type image is provided, as in '-s img.nii', then it is considered to provide partial volume fraction. A value above zero is considered inside, and during filtering, linear interpolation is used.
+        3. If an image is provided followed by 'label', as in '-s img.nii label', then it is considered as a mask that is created by thresholding values above zero. And during filtering, nearest neighbor interpolation is used.
+        4. If an image is provided followed by 'pvf', as in '-s img.nii pvf', then it is considered to provide partial volume fraction. A value above zero is considered inside, and during filtering, linear interpolation is used.
+        5. If an image is provided followed by 'label' and an integer, as in '-s img.nii label 1023', then the provided integer value is considered as a label and a label image is created only using that value. And during filtering, nearest neighbor interpolation is used.
+        6. If an image is provided followed by 'pvf' and an integer, as in '-s img.nii pvf 0', then it is considered that the input image is 4 dimensional, where the 4th dimension contains partial volume fractions, and the provided integer indicates the volume to use for filtering. A value above zero is considered inside, and during filtering, linear interpolation is used.
+   • Surface files (.vtk, .gii):  
+        1. Surfaces can be provided only as they are, as in '-s surf.vtk'.
+        2. If the surface is followed by x,y,z,r notation, as in '-s surf.vtk 1.2,2.4,33.2,4', then a disc centered at x,y,z with radius r is extracted and used for the rule.
+        3. If the surface is followed by a string and an integer, as in '-s surf.vtk label,3', then the surface is considered to contain a field with the provided string. The integer is used as a label, which is used for filtering, e.g., a surface containing labels for different parts of the brain can be used for filtering.
+        4. If the surface is defined as in '-s surf.vtk fileName,VERT,int,3', then the fileName is considered to contain labels for each VERTices, the file contains 'int' (integer) data type, and the filtering should only consider VERTices with label 3.
+        Note 1: Inside/outside of a surface is determined by the direction of the normal vectors. It is considered that normals point towards the outside of surface meshes. This convention can be changed by using ``-s surf.vtk flipNormals``, which will internally flip the direction of the surface normals when tracking/filtering.
+        Note 2: For fast filtering, Trekker first discretizes the surface meshes onto images. The default discretization resolution is 1, which can be changed by proving a scalar number after the surface file is defined, as in '-s surf.vtk 0.4 label,3', where 0.4 will be used to discretize the surface.
+        Note 3: If the surface is closed, it is possible exclude the interior region, and only apply the rules based on the surface mesh (boundary). This can be done by adding '2D' after the file name, as in '-s surf.vtk 2D label,3'. These surfaces, and the open ones, are considered to be 2 micrometers thick, on the inner side of the mesh.
+        Note 4: It is possible change the place of the surface options, e.g. '-s surf.vtk label,3 0.5 2D' is same as '-s surf.vtk 0.5 label,3 2D'
+
+PARAMETER IMAGES:
+
+Parameters that show FILE as an option can also be images (.nii, .nii.gz), which allows their values to change in space. If both a number and an image are given, e.g. "--minDataSupport 0.05,support.nii.gz", the number is used where the image is NaN, and outside of the image. If only an image is given, the default value is used there. Image values that do not work for tracking, e.g. a step size of 0, are replaced in the same way.
+
+REFERENCES:
+
+[Aydogan2021] Aydogan D.B., Shi Y., “Parallel transport tractography”, in IEEE Transactions on Medical Imaging, vol. 40, no. 2, pp. 635-647, Feb. 2021, doi: 10.1109/TMI.2020.3034038.
+
+[Aydogan2019] Aydogan D.B., Shi Y., “A novel fiber tracking algorithm using parallel transport frames”, Proceedings of the 27th Annual Meeting of the International Society of Magnetic Resonance in Medicine (ISMRM) 2019.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## track2img
+maps tractogram features on an image
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 track2img [OPTIONS] <input_tractogram> <output_image>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <output_image> TEXT REQUIRED
+                              Output image name (.nii, .nii.gz)
+
+Options:
+  -h,--help                   Print this help message and exit
+  --feature TEXT              Name of output feature. Options are: "streamlineCount", "segmentLength" or "DEC_segmentLength".
+  --weights TEXT:FILE         A binary file for streamline weights. Values should have float datatype. Works with the "segmentLength" and "DEC_segmentLength" features.
+  --anisotropicSmoothing [FLOAT,INT]
+                              Standard deviation of the Gaussian kernel, and computation density for anisotropic smoothing. Default=0 0
+  --SF INT                    Spherical domain detail. This value should be a positive odd integer up to 31.
+  --SF_smoothing FLOAT        Apply spherical smoothing.
+  --SH INT                    Order of spherical harmonics function. Only even orders are supported.
+  -t,--template TEXT:FILE     Input template image (.nii/.nii.gz)
+  --templateUpsample FLOAT    Upsampling factor for template image
+  -b,--bbox FLOAT ...         Bounding box for the output image. 
+                              Options are: 
+                                  (i) "x_min x_max y_min y_max z_min z_max" (an isotropic voxel dimension of 1 will be assumed.)
+                                 (ii) "x_min x_max y_min y_max z_min z_max voxDim" (an isotropic voxel dimension of voxDim will be assumed.)
+                                (iii) "x_min x_max y_min y_max z_min z_max xVoxDim yVoxDim zVoxDim" 
+  --voxDim FLOAT ...          Voxel dimension of the output image. 
+                              Options are: 
+                                  (i) a single value that will be used for all dimensions 
+                                 (ii) one value for each of the three dimensions separated by space
+  --mask TEXT:FILE            Input mask image (.nii, .nii.gz)
+  --maskLabel INT             Label to use in the mask image
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+REFERENCES:
+
+For uses without spherical mapping: Calamante, F.; Tournier, J.-D.; Jackson, G. D. & Connelly, A. Track-density imaging (TDI): Super-resolution white matter imaging using whole-brain track-density mapping. NeuroImage, 2010, 53, 1233-1243
+
+For uses with spherical mapping: Dhollander, T., Emsell, L., Van Hecke, W., Maes, F., Sunaert, S., Suetens, P. Track Orientation Density Imaging (TODI) and Track Orientation Distribution (TOD) based tractography. NeuroImage, 2014, 94, 312-336
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## track2surf
+maps tractogram features on a surface
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 track2surf [OPTIONS] <input_tractogram> <input_surface_mesh> <output_surface_mesh> <field_name>
+
+Positionals:
+  <input_tractogram> TEXT:FILE REQUIRED
+                              Input tractogram (.trx, .vtk, .tck, .trk)
+  <input_surface_mesh> TEXT:FILE REQUIRED
+                              Input surface mesh (.vtk, .gii)
+  <output_surface_mesh> TEXT REQUIRED
+                              Output surface mesh (.vtk)
+  <field_name> TEXT REQUIRED  Field name to use when writing the feature on the surface mesh
+
+Options:
+  -h,--help                   Print this help message and exit
+  --feature TEXT REQUIRED     Name of output feature. Options are: "streamlineDensity", "streamlineCount", "contactAngle" and "contactDirection".
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+
+
+
+######## transform
+transforms tractograms and surface meshes
+Usage: /home/baran/Work/code/bin/trekker_v1.0.0 transform [OPTIONS] <input> <transform> <output>
+
+Positionals:
+  <input> TEXT:FILE REQUIRED  Input tractogram (.trx, .vtk, .tck, .trk), or surface mesh (.vtk, .gii, .orig, .pial, .white, .inflated, .sphere, .smoothwm)
+  <transform> TEXT:FILE REQUIRED
+                              4x4 transform matrix (.mat, .txt). (.mat is ANTs' format.)
+  <output> TEXT REQUIRED      Output tractogram (.trx, .vtk, .tck), or surface mesh (.vtk, .gii)
+
+Options:
+  -h,--help                   Print this help message and exit
+  -i,--invert                 Apply inverse of the transform
+  -n,--numberOfThreads INT    Number of threads.
+  -v,--verbose TEXT           Verbose level. Options are "quiet","fatal","error","warn","info" and "debug". Default=info
+  -f,--force                  Force overwriting of existing file
+
+
+------------------------------------------------------------
+
+Description:
+
+The input can be a tractogram or a surface mesh, which is detected automatically. Fields of surface meshes are kept when both the input and the output are .vtk files. Values of the fields are not transformed.
+
+----------Trekker-v1.0.0---------
+© Copyright 2026, Dogu Baran Aydogan, baran.aydogan@uef.fi
+

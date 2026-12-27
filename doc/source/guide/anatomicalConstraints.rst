@@ -47,6 +47,12 @@ When the ``--harp`` option is used, the following rules are **always** applied:
 
 In addition to the common rules, Trekker applies specific rules for different regions by default. These rules control seeding within these regions and how streamlines behave upon entering or exiting them.
 
+.. figure:: ../figures/constraints.svg
+    :width: 100%
+    :alt: Anatomical constraints
+
+    Where streamlines end by default, and with the options that change this. GM: gray matter, WM: white matter, SUB: subcortex, BS: brain stem, CSF: cerebrospinal fluid, BG: background.
+
 .. raw:: html
 
    <table style="width: 100%; border-collapse: collapse;">

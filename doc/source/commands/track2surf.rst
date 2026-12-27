@@ -3,6 +3,12 @@ track2surf
 
 maps tractogram features on a surface
 
+.. figure:: ../figures/track2surf.svg
+    :width: 100%
+    :alt: Features on a white matter surface
+
+    Streamline density and contact angle on the left white matter surface of HCP subject 100307. Gray areas have no streamlines.
+
 |
 
 **Usage**

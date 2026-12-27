@@ -6,7 +6,7 @@ namespace CMDARGS_CONVERT {
     std::string  inp_fname;
     std::string  out_fname;
     std::string  reference = "";
-    std::string  trx_dtype = "float16";
+    std::string  trx_dtype = "float32";
     std::string  mode      = "format";
 
     CLI::Option* dtype_option = NULL;
@@ -234,8 +234,8 @@ void convert(CLI::App* app)
     
     app->add_flag("--ascii,-a",              ascii,              "Write ASCII output. Only available for tractograms, when the output is .vtk.");
 
-    dtype_option = app->add_option("--dtype,-d",            trx_dtype,          "Coordinate dtype for .trx output (float16, float32). Default=float16")
-        ->default_val("float16");
+    dtype_option = app->add_option("--dtype,-d",            trx_dtype,          "Coordinate dtype for .trx output (float16, float32). Default=float32. Files are smaller with float16, but points can move by more than 0.05 mm, which can change the regions where streamlines end.")
+        ->default_val("float32");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");

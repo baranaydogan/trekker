@@ -48,7 +48,7 @@ The input can be a tractogram, a surface mesh or an image, which is detected aut
        </tr>
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">-d, --dtype TEXT</td>
-           <td style="padding: 8px;">Coordinate dtype for .trx output (float16, float32). Default=float16.</td>
+           <td style="padding: 8px;">Coordinate dtype for .trx output (float16, float32). Default=float32. Files are smaller with float16, but points can move by more than 0.05 mm, which can change the regions where streamlines end.</td>
        </tr>
    </table>
 

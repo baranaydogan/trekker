@@ -1,4 +1,5 @@
 #include "cmd.h"
+#include "report/writeReport.h"
 #include <functional>
 #include <fstream>
 #include <sstream>
@@ -43,6 +44,7 @@ namespace CMDARGS_TRACK
     bool        stopAtMax               = false;
     bool        inOrder                 = false;
     bool        skipSeed                = false;
+    bool        useFastInsideTest       = false;
     // bool        allowEdgeSeeds          = false;
 
     // HARP options
@@ -85,6 +87,8 @@ namespace CMDARGS_TRACK
 
     // General options
     int numberOfThreads     =  0;
+    bool useCuda            = false;
+    bool writeHtml          = false;
     std::string verbose     = "info";
     bool force              = false;
     
@@ -266,6 +270,9 @@ void run_track()
 
     if (!parseForceOutput(out_fname,force,inp_files)) return;
 
+    const std::string report_fname = replaceFileExtension(out_fname, ".html");
+    if (writeHtml && !parseForceOutput(report_fname,force,inp_files)) return;
+
     if(!ensureNoTrk(out_fname)) return;
     std::string out_ext = getFileExtension(out_fname);
 
@@ -284,6 +291,7 @@ void run_track()
     if ((alg == "") || (alg == "ptt")) {
         trekker = std::make_unique<NIBR::Trekker>(alg);
         trekker->numberOfThreads(numberOfThreads);
+        if (!trekker->useCuda(useCuda)) return;
         trekker->runTimeLimit(runTimeLimit*60);
         trekker->idleTimeLimit(idleTimeLimit*60);
     } else {
@@ -330,6 +338,9 @@ void run_track()
     trekker->superpeaks(superpeaks_fname);
     trekker->superbias(superbias_fname);
     // =======================
+
+    // Must be set before the surfaces are prepared
+    if (!trekker->pathway_fastInsideTest(useFastInsideTest)) return;
 
     // =======================
     // HARP
@@ -433,6 +444,7 @@ void run_track()
 
     // =======================
     // RUN TREKKER
+    if (writeHtml) std::remove(report_fname.c_str());   // It is written again only if there are streamlines
     if (!trekker->run(&writer)) {
         disp(MSG_ERROR,"Tracking could not be started. No output is written.");
         writer.close();
@@ -453,7 +465,8 @@ void run_track()
         writer.setVTKFields(seedIdx);
     }
 
-    if (!writer.close()) {
+    const bool isWritten = writer.close();
+    if (!isWritten) {
         disp(MSG_ERROR, "Failed to finalize and close output file.");
     } else {
         disp(MSG_DEBUG, "Processing finished successfully.");
@@ -732,6 +745,17 @@ void run_track()
 
     trekker.reset();
 
+    if (writeHtml && (success == 0)) {
+        disp(MSG_WARN, "There are no streamlines, so no report is written.");
+    } else if (writeHtml && isWritten) {
+        std::ifstream in(json_fname, std::ios::binary);
+        const std::string details{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        NIBR::TractogramReport::Options options;
+        options.harp           = harp_fname;
+        options.fastInsideTest = useFastInsideTest;
+        writeReport(out_fname, report_fname, options, details);
+    }
+
     disp(MSG_INFO,"Done.");
     return;
 } 
@@ -745,7 +769,7 @@ void track(CLI::App *app)
         "\n\nTrekker supports 12 different pathway rules for filtering streamlines, which can be defined using the \033[1m--pathway\033[0m or \033[1m-p\033[0m options:"
         "\n  \033[1m \u2022 require_entry:\033[0m tracks are required to enter this region"
         "\n  \033[1m \u2022 require_exit:\033[0m tracks are required to exit this region"
-        "\n  \033[1m \u2022 require_end_inside:\033[0m tracks are required to end inside this region"
+        "\n  \033[1m \u2022 require_end_inside:\033[0m tracks are required to end inside this region. Without an \'_A\' or \'_B\' extension, both ends must be inside."
         "\n  \033[1m \u2022 discard_if_enters:\033[0m tracks are not allowed to enter this region"
         "\n  \033[1m \u2022 discard_if_exits:\033[0m tracks are not allowed to exit this region"
         "\n  \033[1m \u2022 discard_if_ends_inside:\033[0m tracks are not allowed to end inside this region"
@@ -756,12 +780,12 @@ void track(CLI::App *app)
         "\n  \033[1m \u2022 stop_after_exit:\033[0m tracks will stop immediately after they exit the region. The end point is outside the region. (requires \033[1mseed\033[0m to be defined)"
         "\n  \033[1m \u2022 stop_before_exit:\033[0m tracks will stop just before they exit the region. The end point is inside the region. (requires \033[1mseed\033[0m to be defined)"
         "\n\nWhen --inOrder option is used, \'require_entry\' and \'require_exit\' rules are adhered in the order that they are specified."
-        "\n\nIn addition to the above pathway rules, Trekker supports the definition of seed region both for tracking and filtering, using the \033[1m--seed\033[0m or \033[1m-s\033[0m options. When a seed is defined for filtering, all the streamlines are treated as if they were computed using that region as seed, i.e., if only seed is provided without any other filtering option, the result is identical to the case where only \'require_entry\' rule is defined."
+        "\n\nIn addition to the above pathway rules, Trekker supports the definition of seed region both for tracking and filtering, using the \033[1m--seed\033[0m or \033[1m-s\033[0m options. When a seed is defined for filtering, all the streamlines are treated as if they were computed using that region as seed, i.e., if only seed is provided without any other filtering option, the result is almost the same as the case where only \'require_entry\' rule is defined."
         "\n\nFollowing filtering features can \033[1monly\033[0m be used only when a seed is defined:"
-        "\n  \033[1m \u2022 Side specific filtering:\033[0m the above pathway rules can be defined separately for each side of the track, using \'_A\' and  \'_B\' extensions, e.g., \'require_entry_A\' or \'discard_if_ends_inside_B\'. Here, seed is considered to be somewhere between the end points A and B. If one of the pathway rules is defined using the \'_A\' or \'_B\' extensions, then all the other rules must also have an \'_A\' or \'_B\' extension."
+        "\n  \033[1m \u2022 Side specific filtering:\033[0m the above pathway rules can be defined separately for each side of the track, using \'_A\' and  \'_B\' extensions, e.g., \'require_entry_A\' or \'discard_if_ends_inside_B\'. Here, seed is considered to be somewhere between the end points A and B. If one of the pathway rules is defined using the \'_A\' or \'_B\' extensions, then all the other rules must also have an \'_A\' or \'_B\' extension. The exception is \'require_end_inside\', which needs a side when there is no seed."
         "\n  \033[1m \u2022 One-sided filtering:\033[0m the --oneSided option can only be used when pathway rules are not side specific. When --oneSided is used, starting from the seed, only one side of the track is taken into account, the other side is ignored and it will not appear in the output."
         "\n  \033[1m \u2022 Skipping seed:\033[0m the --skipSeed option can only used together with --oneSided. When --skipSeed is enabled, the output tracks only have one point that falls within the seed, and that point is one of the end points of the tracks."
-        "\n  \033[1m \u2022 Using stop rules:\033[0m the \'stop_at_entry\', \'stop_at_exit\' etc. rules can only be used when a seed is defined."
+        "\n  \033[1m \u2022 Using stop rules:\033[0m the \'stop_at_entry\', \'stop_at_exit\' etc. rules can only be used when a seed is defined. They need an \'_A\' or \'_B\' extension, unless --oneSided is used."
         "\n\nTrekker supports the following input options to define the seed and pathway rules:"
         "\n  \033[1m \u2022 Sphere:\033[0m e.g. \'-p require_entry 1.2,2.4,33.2,4\' defines a sphere using x,y,z,r notation."
         "\n  \033[1m \u2022 Image files (.nii, .nii.gz):\033[0m The use of images are interpreted in six different ways:"
@@ -778,7 +802,7 @@ void track(CLI::App *app)
         "\n       \033[1m 4.\033[0m If the surface is defined as in \'-s surf.vtk fileName,VERT,int,3\', then the fileName is considered to contain labels for each VERTices, the file contains \'int\' (integer) data type, and the filtering should only consider VERTices with label 3."
         "\n       \033[1m Note 1:\033[0m Inside/outside of a surface is determined by the direction of the normal vectors. It is considered that normals point towards the outside of surface meshes. This convention can be changed by using ``-s surf.vtk flipNormals``, which will internally flip the direction of the surface normals when tracking/filtering."
         "\n       \033[1m Note 2:\033[0m For fast filtering, Trekker first discretizes the surface meshes onto images. The default discretization resolution is 1, which can be changed by proving a scalar number after the surface file is defined, as in \'-s surf.vtk 0.4 label,3\', where 0.4 will be used to discretize the surface."
-        "\n       \033[1m Note 3:\033[0m If the surface is closed, it is possible exclude the interior region, and only apply the rules based on the surface mesh (boundary). This can be done by adding \'2D\' after the file name, as in \'-s surf.vtk 2D label,3\'"
+        "\n       \033[1m Note 3:\033[0m If the surface is closed, it is possible exclude the interior region, and only apply the rules based on the surface mesh (boundary). This can be done by adding \'2D\' after the file name, as in \'-s surf.vtk 2D label,3\'. These surfaces, and the open ones, are considered to be 2 micrometers thick, on the inner side of the mesh."
         "\n       \033[1m Note 4:\033[0m It is possible change the place of the surface options, e.g. \'-s surf.vtk label,3 0.5 2D\' is same as \'-s surf.vtk 0.5 label,3 2D\'"
         "\n\n\033[1mPARAMETER IMAGES\033[0m:"
         "\n\nParameters that show FILE as an option can also be images (.nii, .nii.gz), which allows their values to change in space. If both a number and an image are given, e.g. \"--minDataSupport 0.05,support.nii.gz\", the number is used where the image is NaN, and outside of the image. If only an image is given, the default value is used there. Image values that do not work for tracking, e.g. a step size of 0, are replaced in the same way."
@@ -803,7 +827,9 @@ void track(CLI::App *app)
     general->add_flag   ("--saveSeedIndexField",      saveSeedIndexField,    "Save seed indices as tractogram field. Available only for binary vtk output.");
     general->add_flag   ("--ascii,-a",                ascii,                 "Write ASCII output (.vtk only)");
     general->add_option ("--writeStepSize,-w",        writeStepSize,         "Because stepSize might be very small, it might not be desirable to save each step of propagation in the output. writeStepSize enables skipping of a number of steps before saving them. This parameter does not change the propagation algorithm, internally Trekker always walks with the specified --stepSize. Default: the distance between the output tracks is 0.5 x the smallest of the FOD voxel dimensions.")->transform(imgParam)->type_name("FLOAT|FILE|FLOAT,FILE");
+    general->add_flag  ("--report",                   writeHtml,             "Also writes a report for quality control (.html), next to the output with the same name. This is the same report that the report command writes. With a --harp surface, it also shows the cortex and subcortex.");
     general->add_option("--numberOfThreads, -n",      numberOfThreads,       "Number of threads.");
+    general->add_flag  ("--useCuda",                  useCuda,               "If used, tracking is done on an NVIDIA GPU, which is much faster when there are many streamlines. Pathway rules are still checked on the CPU. Available only if Trekker was built with CUDA. Default: off.");
     general->add_option("--verbose, -v",              verbose,               "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");
     general->add_flag("--force, -f",                  force,                 "Force overwriting of existing file");
 
@@ -828,8 +854,8 @@ void track(CLI::App *app)
     // Sampling options
     auto sampling = tracking->add_option_group("SAMPLING PARAMETERS");
     sampling->add_option ("--maxEstInterval",         maxEstInterval,         "For random sampling, an estimate for the maximum posterior probability is needed. If set to n, this estimate is computed at every n^th step. Default=1.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
-    sampling->add_option ("--initMaxEstTrials",       initMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during initialization. Default: is set adaptively based on previous trials.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
-    sampling->add_option ("--propMaxEstTrials",       propMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during propagation. Default: is set adaptively based on previous trials.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
+    sampling->add_option ("--initMaxEstTrials",       initMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during initialization. Default: 100.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
+    sampling->add_option ("--propMaxEstTrials",       propMaxEstTrials,       "Number of trials done for the estimation of maximum posterior probability during propagation. Default: 20.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
     sampling->add_option ("--maxSamplingPerStep",     maxSamplingPerStep,     "Maximum number of random sampling to select an acceptable candidate for propagation. Tracking stops if a suitable candidate cannot be found after this many attempts. Default: 1000.")->transform(imgParamInt)->type_name("INT|FILE|INT,FILE");
     sampling->add_flag   ("--useBestAtInit",          useBestAtInit,          "If used, during initialization, random sampling is skipped and the candidate that has the largest data support is used for propagation. Default: off.");
     sampling->add_flag   ("--useLegacySampling",      useLegacySampling,      "If used, during propagation, random sampling will be done using rejection sampling. Default: off.");
@@ -850,12 +876,12 @@ void track(CLI::App *app)
     seeding->add_flag   ("--skipSeed",                              skipSeed,        "Does not output the points that are within seed region");
     // seeding->add_flag   ("--allowEdgeSeeds",                        allowEdgeSeeds,  "Allows seeding at the edges of pathway rules. Default: false");
     seedTrials_option  = seeding->add_option ("--seed_trials",      seedTrials,      "Sets the maximum number of attempts to generate streamline from the seed point. Default=1.");
-    seedCount_option   = seeding->add_option ("--seed_count",          seedCount,       "Number of seeds. Trekker tries to generate a single streamline from each seed. For that it makes maximum amount of \"trials\". If an acceptable streamline cannot be generated then it is skipped. If this happens, there will be fewer streamlines in the output tractogram than what is defined with \"count\".");
-    seedDensity_option = seeding->add_option ("--seed_density",        seedDensity,     "Density of seeds. If seed is an image, density is the number of seeds per mm^3. If seed is a surface mesh, density is the number of seeds per mm^2.");
-    seeding->add_option("--seed_surf_faceDensity",      seed_surf_faceDensity,          "A text file containing density information for each face of the input seed surface.");
-    seeding->add_option("--seed_surf_vertDensity",      seed_surf_vertDensity,          "A text file containing density information for each vertex of the input seed surface.");
-    seeding->add_option("--seed_surf_fieldDensity",     seed_surf_fieldDensity,         "The given field in the input seed surface will be used to set seed density.");
-    seed_surf_useSurfNorm_option    = seeding->add_flag("--seed_surf_useSurfNorm",      seed_surf_useSurfNorm,          "Surface normals will be used as the initial direction.");  
+    seedCount_option   = seeding->add_option ("--seed_count",          seedCount,       "Number of streamlines to compute. Seeds are random points in the seed region. Streamlines that are discarded or fail are not counted, so tracking continues until there are enough streamlines, or a time limit is reached.");
+    seedDensity_option = seeding->add_option ("--seed_density",        seedDensity,     "Density of seeds. If seed is an image, density is the number of seeds per mm^3. For closed surfaces too, density is the number of seeds per mm^3. For open surfaces, and surfaces that are used with 2D, it is the number of seeds per mm^2.");
+    seeding->add_option("--seed_surf_faceDensity",      seed_surf_faceDensity,          "Seed density for each face of the input seed surface. Needs a file name and its data type, which can be int or float for binary files, or ascii for text files, e.g. density.txt ascii. Used only for open surfaces, and surfaces that are used with 2D.");
+    seeding->add_option("--seed_surf_vertDensity",      seed_surf_vertDensity,          "Seed density for each vertex of the input seed surface. Needs a file name and its data type, which can be int or float for binary files, or ascii for text files, e.g. density.txt ascii. Used only for open surfaces, and surfaces that are used with 2D.");
+    seeding->add_option("--seed_surf_fieldDensity",     seed_surf_fieldDensity,         "The given field in the input seed surface will be used to set seed density. Used only for open surfaces, and surfaces that are used with 2D.");
+    seed_surf_useSurfNorm_option    = seeding->add_flag("--seed_surf_useSurfNorm",      seed_surf_useSurfNorm,          "Surface normals will be used as the initial direction. Used only for open surfaces, and surfaces that are used with 2D.");  
 
     // Pathway options
     auto pathwayOpt = app->add_option_group(center_text("PATHWAY OPTIONS",45));    
@@ -864,8 +890,9 @@ void track(CLI::App *app)
     pathwayOpt->add_option ("--maxlength",                      maxlength,                      "Maximum length of output streamlines. Default=infinite");
     pathwayOpt->add_flag   ("--oneSided",                       oneSided,                       "If enabled tracking is done only towards one direction. Default=OFF");
     pathwayOpt->add_flag   ("--stopAtMax",                      stopAtMax,                      "If used, propagation stops when maxlength is reached, and the streamline is written in the output. By default, streamlines that reach maxlength are discarded.");
-    pathwayOpt->add_flag   ("--inOrder",                        inOrder,                        "If enabled all pathway requirements are going to be satisfied in the order that they are input to Trekker. All pathway options should be defined for pathway_A/pathway_B in order to use this option");
-    
+    pathwayOpt->add_flag   ("--inOrder",                        inOrder,                        "If enabled all pathway requirements are going to be satisfied in the order that they are input to Trekker. If the rules have no side (_A or _B), all of them are used on the same side of the seed");
+    pathwayOpt->add_flag   ("--useFastInsideTest",              useFastInsideTest,              "If used, a faster test finds whether points are inside the closed surfaces of the pathway rules, the seed and --harp. By default, the winding number is computed for each point near the surface. Default: off.");
+
     // HARP options
     auto harpOpt = pathwayOpt->add_option("--harp",             harp_fname,                     "Whole-brain tractography using the anatomical segmentation created with prepHarp (.vtk, .nii, .nii.gz). It is used for seeding, for stopping the streamlines, and for discarding the implausible ones using HARP. Seeding options are ignored.")->check(CLI::ExistingFile);
     pathwayOpt->add_option ("--harp_keep",                      harp_keep,                      "Selects which streamlines to keep. This is a comma separated list of connections and rules, e.g. LN_GM-RN_GM,trj1. Connections include the parts of the regions, e.g. GM-BS includes LN_GM-BS, and ANY or UNKNOWN can also be used as a region. Other options are plausible, implausible and all. See the harp command for the names. Default=plausible")->needs(harpOpt)->type_name("CLASSES");

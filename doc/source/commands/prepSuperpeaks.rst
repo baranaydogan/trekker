@@ -14,6 +14,12 @@ In each hemisphere, deep white matter is a single piece without any holes. It is
 
 ``--maxSup`` is not a strict limit. For example, superficial white matter is thicker along a gyrus that is thin.
 
+.. figure:: ../figures/superficial.svg
+    :width: 100%
+    :alt: White matter labels and superficial streamlines
+
+    Left: the output of ``--out_labels`` with ``--extendToGM``, in a coronal slice of HCP subject 100307. Right: streamlines near the same slice, tracked using the superpeaks.
+
 |
 
 **Usage**

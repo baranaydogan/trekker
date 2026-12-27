@@ -13,6 +13,8 @@ namespace CMDARGS_HARP {
     std::string  out_coarse_labels  = "";
     std::string  out_counts         = "";
 
+    bool useFastInsideTest  = false;
+
     int numberOfThreads     =  0;
     std::string verbose     = "info";
     bool force              = false;
@@ -47,7 +49,7 @@ void run_harp()
     // Initialize HARP
     disp(MSG_INFO,"Preparing the segmentation");
     NIBR::Harp harp;
-    if (!harp.init(seg_fname)) return;
+    if (!harp.init(seg_fname, useFastInsideTest)) return;
     disp(MSG_INFO,"Done");
 
     // Check the streamlines
@@ -200,6 +202,7 @@ void harp(CLI::App* app)
 
     app->add_option ("--out_coarse_labels",  out_coarse_labels,  "Output int32 type binary file that contains the coarse label of each streamline.");
     app->add_option ("--out_counts",         out_counts,         "Output CSV file with the number of streamlines for each label, level and rule.");
+    app->add_flag   ("--useFastInsideTest",  useFastInsideTest,  "If used, a faster test finds whether points are inside the closed surfaces of the segmentation. By default, the winding number is computed for each point near the surface. Default: off.");
 
     app->add_option("--numberOfThreads, -n", numberOfThreads,    "Number of threads.");
     app->add_option("--verbose, -v",         verbose,            "Verbose level. Options are \"quiet\",\"fatal\",\"error\",\"warn\",\"info\" and \"debug\". Default=info");

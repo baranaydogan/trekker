@@ -5,6 +5,12 @@ removes spurious streamlines from tractograms
 
 Purifibre computes a smoothed Track Orientation Density Image (TODI) to measure how well each streamline aligns with the collective organization of its neighbors, assigning a Fiber Coupling (FICO) score based on the streamline's least aligned segment (minimum SECO). It then filters the tractogram by removing a user-defined percentage of streamlines with the lowest FICO scores, thereby eliminating spatially incoherent "spurious" fibers.
 
+.. figure:: ../figures/purifibre.svg
+    :width: 100%
+    :alt: Optic radiation before and after purifibre
+
+    3000 streamlines of the optic radiation (HCP subject 100307). The 150 streamlines in the middle are removed with ``--trim 15`` and the default ``--purify 5``.
+
 **References**
 
 [Aydogan2022] Aydogan D.B., "Fiber coupling (FICO) measure using anisotropic smoothing of track orientation density images for tractogram filtering", ISMRM 2022

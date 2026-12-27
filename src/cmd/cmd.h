@@ -48,6 +48,7 @@ void merge(CLI::App* app);
 void prepHarp(CLI::App* app);
 void prepSuperpeaks(CLI::App* app);
 void purifibre(CLI::App* app);
+void report(CLI::App* app);
 void resample(CLI::App* app);
 void select(CLI::App* app);
 void surface_cmd(CLI::App* app);

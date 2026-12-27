@@ -240,6 +240,7 @@ for path, _, _ in paths:
     stops = [regions[names[0]][1]] + [p for name in names[1:-1] for p in (regions[name][2], regions[name][1], regions[name][2])] + [regions[names[-1]][1]]
     stops[1:1], stops[-1:-1] = [regions[names[0]][2]], [regions[names[-1]][2]]
     for a, b in zip(stops, stops[1:]):
+        if a == b: continue
         M = max(1, int(math.dist(a, b)))
         data += b"".join(struct.pack("<3f", *(p + (q - p) * m / M for p, q in zip(a, b))) for m in range(M))
     data += struct.pack("<3f", *stops[-1]) + struct.pack("<3f", *[math.nan] * 3)
@@ -247,6 +248,8 @@ header = "mrtrix tracks\ndatatype: Float32LE\ncount: %d\nfile: . 80\nEND\n" % le
 write("harp.tck", header.encode().ljust(80, b"\n") + data + struct.pack("<3f", *[math.inf] * 3))
 shifted = struct.unpack("<%df" % (len(data) // 4), data)                              # same streamlines, but without points that are exactly on the surfaces
 write("harp_shifted.tck", header.encode().ljust(80, b"\n") + struct.pack("<%df" % len(shifted), *[v + 0.1 for v in shifted]) + struct.pack("<3f", *[math.inf] * 3))
+write("repeated.tck", header.encode().ljust(80, b"\n").replace(b"count: %d" % len(paths), b"count: 1").ljust(80, b"\n") + struct.pack("<9f", *[0, 0, 0], *[10, 0, 0], *[10, 0, 0]) + struct.pack("<3f", *[math.nan] * 3)
+      + struct.pack("<3f", *[math.inf] * 3))                                          # one streamline, last point is repeated
 write("harp_labels.int64", struct.pack("<%dq" % (2 * len(paths)), *[v for p in paths for v in p[1]]))
 write("harp_coarse.int32", struct.pack("<%di" % len(paths), *[p[2] for p in paths]))
 
@@ -282,6 +285,25 @@ write_harp("track_L2.vtk",   [(501, left_wm, triangles), (502, right_wm, triangl
 
 # --- Surface that is not valid ---
 write_harp("harp_open.vtk",  [(501, left_wm, triangles[2:]), (502, right_wm, triangles), (201, shell, tris)])          # left white matter is not closed
+
+# --- Two boxes around the streamlines of lines.tck. The first one, at x = 3.2-4.2 mm, is inside out. The other one is at x = 6.2-9.2 mm. ---
+flipped = [tuple(reversed(t)) for t in triangles]
+write_harp("inside_out.vtk", [(201, box_corners((3.2, -1, -1.3), (4.2, 1.2, 1)), flipped), (201, box_corners((6.2, -2, -2.3), (9.2, 2.2, 2)), triangles)])
+
+# --- Regions are next to each other along x, so what is left of a streamline depends on its seed ---
+seed_parts = [(202, 0, 10), (4, 10, 20), (202, 20, 30), (502, 30, 34), (201, 34, 50)]
+write_harp("seeds.vtk", [(number, box_corners((x0, -2, -2.3), (x1, 2.2, 2)), triangles) for number, x0, x1 in seed_parts])
+for name, x0, x1 in [("seeds_long.tck", 2, 48), ("seeds_short.tck", 21, 48)]:
+    line   = b"".join(struct.pack("<3f", x + 0.37, 0.1, 0.2) for x in range(x0, x1)) + struct.pack("<3f", *[math.nan] * 3)
+    header = "mrtrix tracks\ndatatype: Float32LE\ncount: 200\nfile: . 80\nEND\n"
+    write(name, header.encode().ljust(80, b"\n") + line * 200 + struct.pack("<3f", *[math.inf] * 3))
+
+# --- Streamlines start 0.05 micrometers inside or outside of a box, and go away from it ---
+write_harp("edge.vtk", [(201, box_corners((-4, -2, -2.3), (0, 2.2, 2)), triangles)])
+for name, x0 in [("edge_in.tck", -0.00005), ("edge_out.tck", 0.00005)]:
+    line   = b"".join(struct.pack("<3f", x0 + x, 0.1, 0.2) for x in range(11)) + struct.pack("<3f", *[math.nan] * 3)
+    header = "mrtrix tracks\ndatatype: Float32LE\ncount: 100\nfile: . 80\nEND\n"
+    write(name, header.encode().ljust(80, b"\n") + line * 100 + struct.pack("<3f", *[math.inf] * 3))
 
 # --- Gray matter is inside the hole of the cerebrospinal fluid. The hole is a closed box that has flipped faces. ---
 def cube(half):

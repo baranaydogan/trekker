@@ -23,6 +23,12 @@ Usage: python3 check_output.py <check> <arguments>
   missing <file>                                 file doesn't exist
   same    <file 1> <file 2>                      files are identical
   json    <file>                                 file is a valid json file
+  norepeats <file.tck>                           no streamline has the same point twice in a row
+  value   <json> <name> <N> [<N max>]            value in a json file is N (or between N and N max). Names of nested values are separated with /, e.g. length/all/count
+  report  <html> <json>                          report has the same measurements as the json file, and all of its data can be read
+  reportdetails <html> <name> <N> [<N max>]      same as value, for the details of tracking or filtering in a report, e.g. Summary/Discard
+  reportcounts <json> <csv>                      number of streamlines for each HARP label is the same as in the output of harp --out_counts
+  reportcrossings <json> <name> <surface>        number of crossings is the same as the sum of the streamlineCount field written by track2surf (.vtk)
   runs    <trekker> <arguments>                  command finishes with exit code 0
   fails   <trekker> <arguments>                  command gives an error, and its exit code is not 0
   message <text> <trekker> <arguments>           same as fails, and the output includes the text
@@ -39,6 +45,8 @@ Only the Python standard library is used.
 """
 
 import array
+import base64
+import csv
 import filecmp
 import gzip
 import json
@@ -47,6 +55,7 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 
 
 TIME_LIMIT = float(os.environ.get("TREKKER_TEST_TIMEOUT", "300"))
@@ -167,6 +176,47 @@ def run(check, args):
         with open(args[0]) as f:
             json.load(f)
         return True, "valid"
+    if check == "norepeats":
+        with open(args[0], "rb") as f:
+            data = f.read()
+        points = array.array("f", data[int(re.search(rb"file: \. (\d+)", data).group(1)):])
+        if sys.byteorder == "big":
+            points.byteswap()
+        repeated = sum(points[n:n + 3] == points[n + 3:n + 6] for n in range(0, len(points) - 3, 3))
+        return repeated == 0 and len(points) > 6, "%d repeated points" % repeated
+    if check in ("value", "reportdetails"):
+        with open(args[0], encoding="utf-8") as f:
+            value = json.load(f) if check == "value" else json.loads(json.loads(re.search(r'<script id="report-data" type="application/json">(.*?)</script>', f.read(), re.S).group(1))["tracking"])
+        for key in args[1].split("/"):
+            value = value[int(key)] if isinstance(value, list) else value[key]
+        return in_range(value, args[2:])
+    if check == "report":
+        with open(args[0], encoding="utf-8") as f:
+            data = json.loads(re.search(r'<script id="report-data" type="application/json">(.*?)</script>', f.read(), re.S).group(1))
+        with open(args[1], encoding="utf-8") as f:
+            if data["metrics"] != json.load(f):
+                return False, "measurements are different"
+        size = lambda text: len(zlib.decompress(base64.b64decode(text)))
+        lines, image, maps = data["lines"], data["image"], data["maps"]
+        voxels = image["dims"][0] * image["dims"][1] * image["dims"][2]
+        good = size(lines["data"]) == 6 * lines["points"] * sum(n for _, n in lines["ranges"].values()) and size(image["density"]) == voxels and size(image["direction"]) == 3 * voxels
+        good = good and all(size(m["faces"]) == 3 * size(m["density"]) == 12 * size(m["angle"]) > 0 for m in maps.values()) and set(maps) == set(data["metrics"]["surfaces"])
+        return good, "%d streamlines, surfaces: %s" % (data["metrics"]["total"], ", ".join(maps) or "none")
+    if check == "reportcounts":
+        with open(args[0], encoding="utf-8") as f:
+            found = {tuple(h["label"]): h["count"] for h in json.load(f)["harp"]}
+        with open(args[1], encoding="utf-8", newline="") as f:
+            expected = {(int(row["label1"]), int(row["label2"])): int(row["count"]) for row in csv.DictReader(f) if row["label1"] and int(row["count"])}
+        return found == expected and len(found) > 0, "%d labels" % len(found)
+    if check == "reportcrossings":
+        with open(args[0], encoding="utf-8") as f:
+            sides = json.load(f)["surfaces"][args[1]]
+        with open(args[2], "rb") as f:
+            data = f.read()
+        faces = int(re.search(rb"CELL_DATA (\d+)", data).group(1))
+        first = data.index(b"LOOKUP_TABLE default\n", data.index(b"CELL_DATA")) + 21
+        expected = sum(struct.unpack(">%df" % faces, data[first:first + 4 * faces]))
+        return sides["left"]["crossings"] + sides["right"]["crossings"] == expected > 0 and sides["triangles"] == faces, "found %d and %d, expected %d" % (sides["left"]["crossings"], sides["right"]["crossings"], expected)
     if check in ("runs", "fails"):
         code = execute(args)[0]
         return (code == 0) if check == "runs" else (code != 0 and not crashed(code)), "exit code %d" % code

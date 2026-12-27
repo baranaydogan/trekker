@@ -14,6 +14,7 @@ set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/install")
 option(BUILD_SHARED_LIBS    "Build shared libraries"                        ON)
 option(USE_SYSTEM_NIBRARY   "Use system nibrary if exists"                  OFF)
 option(ENABLE_AUTOENCODER   "Enable autoencoder features. Requires Torch"   OFF)
+option(ENABLE_CUDA          "Enable tracking on NVIDIA GPUs. Requires CUDA"  OFF)
 option(BUILD_NATIVE         "Build with -march=native optimization"         ON)
 
 # Using C++17 standard
@@ -50,6 +51,15 @@ if(NOT ENABLE_AUTOENCODER)
     list(REMOVE_ITEM SRCS "src/cmd/autoencoder_modelTest.cpp")
     list(REMOVE_ITEM SRCS "src/cmd/autoencoder_pairwise_compare.cpp")
 endif()
+
+# The page of the report command is built into the executable
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/report/report.html")
+file(READ "src/report/report.html" REPORT_PAGE HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," REPORT_PAGE "${REPORT_PAGE}")
+set(REPORT_PAGE_SRC "${CMAKE_BINARY_DIR}/reportPage.cpp")
+file(WRITE "${REPORT_PAGE_SRC}.new" "extern const unsigned char REPORT_PAGE[];\nconst unsigned char REPORT_PAGE[] = {${REPORT_PAGE}0};\n")
+configure_file("${REPORT_PAGE_SRC}.new" "${REPORT_PAGE_SRC}" COPYONLY) # Doesn't change the file if it is the same
+list(APPEND SRCS "${REPORT_PAGE_SRC}")
 
 # Set executable
 add_executable(${CMDNAME} ${CMAKE_SOURCE_DIR}/src/main.cpp ${SRCS})
@@ -172,6 +182,11 @@ if(BUILDING_NIBRARY_FROM_SOURCE)
 endif()
 
 target_link_libraries(${CMDNAME} ${NIBRARY_LIBRARIES})
+
+if(ENABLE_CUDA)
+    find_package(CUDAToolkit REQUIRED)
+    target_link_libraries(${CMDNAME} CUDA::cudart_static) # Must come after nibrary
+endif()
 
 install(TARGETS ${CMDNAME} RUNTIME DESTINATION bin)
 

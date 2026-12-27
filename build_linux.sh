@@ -10,6 +10,9 @@ buildDir=build-static
 enableAE=OFF
 Torch_DIR="/opt/libtorch/share/cmake/Torch"
 
+# Set this ON to use NVIDIA GPUs for tracking. This requires CUDA.
+enableCuda=OFF
+
 mkdir -p ${buildDir}
 cd ${buildDir}
 
@@ -24,6 +27,7 @@ ${cmakeExe} \
 -DBUILD_SHARED_LIBS=${buildShared} \
 -DENABLE_AUTOENCODER=${enableAE} \
 -DTorch_DIR=${Torch_DIR} \
+-DENABLE_CUDA=${enableCuda} \
 ..
 
 

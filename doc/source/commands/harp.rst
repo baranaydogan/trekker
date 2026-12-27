@@ -17,6 +17,12 @@ Streamlines are checked one level at a time, where each level uses finer regions
 
 Rules are skipped if the segmentation does not have the regions that they need, e.g., only level 1 is checked with a level 1 segmentation. Streamlines are never implausible because of a missing region.
 
+.. figure:: ../figures/harp_connections.svg
+    :width: 100%
+    :alt: Connections between HARP regions
+
+    Six of the connections at level 2, from a whole-brain tractogram of HCP subject 100307.
+
 |
 
 **Usage**
@@ -56,6 +62,10 @@ Rules are skipped if the segmentation does not have the regions that they need, 
        <tr style="background-color: #f2f2f2;">
            <td style="padding: 8px; font-weight: 500;">--out_counts TEXT</td>
            <td style="padding: 8px;">Output CSV file with the number of streamlines for each label, level and rule. It has the columns label1, label2, name and count. Rows without a label are for the totals of levels and rules.</td>
+       </tr>
+       <tr>
+           <td style="padding: 8px; font-weight: 500;">--useFastInsideTest</td>
+           <td style="padding: 8px;">If used, a faster test finds whether points are inside the closed surfaces of the segmentation. By default, the winding number is computed for each point near the surface. Default: off.</td>
        </tr>
    </table>
 
@@ -109,6 +119,10 @@ Rules are skipped if the segmentation does not have the regions that they need, 
 .. note::
 
     Surfaces are more accurate than images. With images, the ends of streamlines are often in the voxels of a neighboring region, e.g., in white matter instead of gray matter, which makes them implausible (rule 3).
+
+.. note::
+
+    Streamlines that are computed with ``--harp`` or the stop rules end only about 1 micrometer inside the regions, so their points must be saved precisely. By default, .trx files are written with float32 numbers, which are precise enough. With float16 numbers, points can move by more than 0.05 mm, and many ends can be out of their regions. Then, plausible streamlines are labelled as implausible, usually because they break rule 3 (END).
 
 .. note::
 

@@ -3,6 +3,12 @@ track2img
 
 maps tractogram features on an image
 
+.. figure:: ../figures/track2img.svg
+    :width: 100%
+    :alt: Density and direction images
+
+    Coronal slices of the streamline count (left) and the directions (right), with 0.5 mm voxels (HCP subject 100307). Red is left-right, green is front-back and blue is up-down.
+
 |
 
 **Usage**

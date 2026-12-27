@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<!-- Page of the report command. It is built into Trekker, which writes the data in place of the marker in the script element "report-data". -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tractogram report</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink2: #666; --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,.1);
+  --plausible: #257de0; --implausible: #f47230; --hover: #f0f4f9; --picked: #dcebfb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.1);
+    --plausible: #338ced; --implausible: #e76624; --hover: #232930; --picked: #1c3856;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1360px; margin: 0 auto; padding: 28px 24px 48px; }
+h1 { font-size: 24px; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 16px; margin: 0 0 2px; }
+p { margin: 0; }
+.note { color: var(--ink2); font-size: 13px; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0; }
+.row { display: grid; gap: 16px; margin-top: 16px; }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.tiles section { padding: 14px 16px; }
+.tiles b { display: block; font-size: 26px; font-weight: 600; line-height: 1.25; }
+.main3d { grid-template-columns: minmax(0, 1.7fr) minmax(330px, 1fr); }
+.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0; }
+.group { display: inline-flex; gap: 4px; align-items: center; }
+button { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: var(--hover); }
+button[aria-pressed=true] { background: var(--picked); border-color: var(--plausible); }
+:focus-visible { outline: 2px solid var(--plausible); outline-offset: 2px; }
+label { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+#view { position: relative; height: 560px; border-radius: 8px; overflow: hidden; background: #101214; }
+#view canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view canvas:active { cursor: grabbing; }
+#axes span { position: absolute; color: #d8d8d8; font-size: 12px; font-weight: 600; transform: translate(-50%, -50%); pointer-events: none; }
+.map { position: relative; border-radius: 8px; overflow: hidden; background: #101214; aspect-ratio: 4 / 1.62; }
+.map canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+.map span { position: absolute; color: #d8d8d8; font-size: 12px; pointer-events: none; transform: translateX(-50%); white-space: nowrap; }
+.map b { position: absolute; left: 12px; color: #fff; font-size: 13px; pointer-events: none; }
+.scale { display: inline-grid; grid-template-columns: auto 160px auto; gap: 8px; align-items: center; font-size: 13px; margin: 10px 24px 0 0; }
+.scale i { height: 10px; border-radius: 3px; }
+#caption { position: absolute; left: 12px; top: 10px; color: #e8e8e8; font-size: 13px; pointer-events: none; }
+#failed { position: absolute; inset: 0; display: grid; place-items: center; color: #e8e8e8; padding: 24px; text-align: center; }
+#failed[hidden] { display: none; }
+[hidden] { display: none !important; }
+.main3d.alone { grid-template-columns: minmax(0, 1fr); }
+.scroll { overflow: auto; max-height: 610px; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--ink2); }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll th { position: sticky; top: 0; background: var(--surface); }
+tr.pick { cursor: pointer; }
+tr.pick:hover { background: var(--hover); }
+tr.pick[aria-selected=true] { background: var(--picked); }
+tr.head td { font-weight: 600; padding-top: 14px; }
+.share { width: 72px; }
+.share i { display: block; height: 8px; border-radius: 0 4px 4px 0; min-width: 1px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.split { display: flex; gap: 2px; height: 28px; margin: 12px 0 8px; }
+.split div { border-radius: 4px; color: #fff; padding: 0 8px; line-height: 28px; font-size: 13px; overflow: hidden; white-space: nowrap; min-width: 3px; }
+.slices { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.slice { position: relative; background: #000; border-radius: 8px; overflow: hidden; }
+.slice canvas { display: block; width: 100%; image-rendering: auto; }
+.slice span { position: absolute; color: #d8d8d8; font-size: 12px; font-weight: 600; }
+.slices input { width: 100%; }
+svg text { fill: var(--ink2); font-size: 12px; }
+svg .in { font-size: 11px; }
+details { margin-top: 8px; }
+summary { cursor: pointer; font-size: 13px; color: var(--ink2); }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--surface); border-radius: 6px; padding: 6px 10px; font-size: 12px; max-width: 300px; white-space: pre-line; }
+#tip[hidden] { display: none; }
+code { font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 980px) { .main3d { grid-template-columns: minmax(0, 1fr); } #view { height: 420px; } }
+@media print { .bar, .slices input { display: none; } section { break-inside: avoid; } .scroll { max-height: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Tractogram report</h1>
+  <p class="note" id="subtitle"></p>
+
+  <div class="row tiles" id="tiles"></div>
+
+  <section id="discarded" style="margin-top:16px" hidden>
+    <h2>Discarded streamlines</h2>
+    <p class="note"></p>
+    <div class="split"></div>
+    <div class="row two"></div>
+  </section>
+
+  <div class="row main3d" id="top">
+    <section>
+      <h2>3D view</h2>
+      <p class="note" id="note3d"></p>
+      <div class="bar">
+        <span class="group" id="colors" data-harp role="group" aria-label="Color of the streamlines"><button data-mode="0" aria-pressed="true">Direction</button><button data-mode="1" aria-pressed="false">Plausibility</button></span>
+        <span class="group" id="presets" role="group" aria-label="Viewpoint"></span>
+        <span class="group" id="status"></span>
+        <label id="brain">Outline <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.5" style="width:90px"></label>
+        <span class="group"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button></span>
+      </div>
+      <div id="view"><canvas id="gl" tabindex="0" aria-label="3D view of the streamlines. Use the arrow keys to rotate, plus and minus to zoom."></canvas><div id="axes"></div><div id="caption"></div><div id="failed" hidden></div></div>
+      <p class="note" style="margin-top:8px">Drag to rotate, shift-drag to move, and Ctrl + wheel to zoom. Direction colors: red is left–right, green is front–back, blue is up–down.</p>
+    </section>
+    <section data-harp>
+      <h2>HARP categories</h2>
+      <p class="note">All streamlines are counted. Click a row to see its streamlines in 3D.</p>
+      <p class="note" id="noteHarp"></p>
+      <div class="split" id="split"></div>
+      <div class="scroll"><table id="harp"></table></div>
+    </section>
+  </div>
+
+  <section style="margin-top:16px">
+    <h2>Streamline density</h2>
+    <p class="note" id="noteImage"></p>
+    <div class="bar"><span class="group" id="imageModes" role="group" aria-label="Image"><button data-image="direction" aria-pressed="true">Direction</button><button data-image="density" aria-pressed="false">Density</button></span></div>
+    <div class="slices" id="slices"></div>
+  </section>
+
+  <div id="surfaces"></div>
+
+  <div class="row two">
+    <section data-harp>
+      <h2>Connections between regions</h2>
+      <p class="note">Number of plausible streamlines. Darker is more, in log scale.</p>
+      <div id="matrix"></div>
+    </section>
+    <section>
+      <h2>Streamline length</h2>
+      <p class="note" id="noteLength"></p>
+      <div id="histogram"></div>
+    </section>
+  </div>
+
+  <div class="row two">
+    <section data-harp>
+      <h2>Left–right balance</h2>
+      <p class="note">Difference between the two sides, as a share of their sum. There are no reference values yet, so nothing is marked as normal or abnormal.</p>
+      <div id="balance"></div>
+    </section>
+    <section>
+      <h2 id="detailsTitle">Tracking details</h2>
+      <div id="details"></div>
+    </section>
+  </div>
+</main>
+<div id="tip" hidden></div>
+
+<script id="report-data" type="application/json">@@REPORT_DATA@@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const D = JSON.parse($("report-data").textContent), M = D.metrics;
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const pct = x => x === 0 ? "0%" : x < 0.001 ? "<0.1%" : (100*x).toFixed(1) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;"})[c]);
+
+const HARP = M.harpDictionary || {regions: {99999: ["NONE", "not in any region"]}, rules: {}};
+const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+const region  = r => (HARP.regions[r] || ["Region " + r, "region " + r])[1], code = r => (HARP.regions[r] || [r])[0];
+const title   = h => h.label[0] === 0 ? "No points" : h.label[0] > 0 ? capital(`${region(h.label[0])} – ${region(h.label[1])}`) : capital(h.label.filter(x => x < 0).map(x => HARP.rules[-x] || "rule " + -x).join(" + "));
+const isOk   = h => h.label[0] > 0;
+const hasHarp = !!M.surface;
+const harp   = M.harp.filter(h => h.count > 0);
+const nOk    = harp.filter(isOk).reduce((s, h) => s + h.count, 0), nBad = harp.filter(h => h.label[0] < 0).reduce((s, h) => s + h.count, 0);
+
+// Tooltip
+const tip = $("tip");
+document.addEventListener("pointermove", e => {
+  const el = e.target.closest?.("[data-tip]");
+  tip.hidden = !el;
+  if (!el) return;
+  tip.textContent = el.dataset.tip;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top  = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+});
+
+// Tracking details are kept as text, since they are written by another command
+D.details = {};
+if (D.tracking) try { D.details = JSON.parse(D.tracking); } catch (e) { D.details = {"Tracking details": {"": D.tracking}}; }
+
+// Header and summary
+if (!hasHarp) { document.querySelectorAll("[data-harp]").forEach(x => x.hidden = true); $("top").classList.add("alone"); }
+document.title = M.file + " – tractogram report";
+$("title").textContent    = M.file;
+$("subtitle").textContent = "Tractogram report" + (hasHarp ? ` · HARP segmentation: ${M.surface}` : "") + ` · ${M["Trekker version"]}`;
+const L = M.length.all;
+$("tiles").innerHTML = [["Streamlines", fmt(M.total)], ...(hasHarp ? [["Plausible (HARP)", pct(nOk/M.total)]] : []), ["Mean length", L.mean.toFixed(1) + " mm"], ["Median length", L.median.toFixed(1) + " mm"], ["Shorter than 10 mm", pct(L.below10mm)], ["Longest", L.longest.toFixed(0) + " mm"]]
+  .map(([k, v]) => `<section><span class="note">${k}</span><b>${v}</b></section>`).join("");
+
+// Streamlines that are not in the tractogram, as counted by the command that wrote it
+{
+  const S = D.details.Summary || {}, reasons = Object.entries(D.details["Discard report"] || {}).filter(x => x[1] > 0), rules = Object.entries(D.details["HARP discard report"] || {}).filter(x => x[1] > 0), isFilter = "FILTER OPTIONS" in D.details;
+  if (isFilter) $("detailsTitle").textContent = "Filtering details";
+  if (S.Discard > 0) {
+    const box = $("discarded"), $$ = x => box.querySelector(x), share = n => `${fmt(n)} (${pct(n/S.Total)})`;
+    box.hidden = false;
+    $$(".note").textContent = `${isFilter ? "Of the" : "Tracking made"} ${fmt(S.Total)} ${isFilter ? "streamlines that were filtered" : "attempts"}, ${isFilter ? "" : "of which "}${share(S.Success)} were kept and ${share(S.Discard)} were discarded${S.Fail > 0 ? `. The other ${share(S.Fail)} could not be tracked` : ""}. Discarded streamlines are not in the rest of this report.`;
+    $$(".split").innerHTML = [["Kept", S.Success, "plausible"], ["Discarded", S.Discard, "implausible"], ["Failed", S.Fail || 0, "ink2"]].filter(x => x[1] > 0)
+      .map(([k, v, c]) => `<div style="flex:${v} 1 0;background:var(--${c})" data-tip="${k}: ${share(v)}">${v/S.Total > 0.2 ? `${k} ${pct(v/S.Total)}` : ""}</div>`).join("");
+    const table = (name, list, text) => {
+      const top = Math.max(...list.map(x => x[1]));
+      return `<div><table><thead><tr><th>${name}</th><th></th><th class="num">Count</th><th class="num">Share of discarded</th></tr></thead><tbody>${list.sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(text(k))}</td><td class="share"><i style="width:${100*v/top}%;background:var(--implausible)"></i></td><td class="num">${fmt(v)}</td><td class="num">${pct(v/S.Discard)}</td></tr>`).join("")}</tbody></table>`;
+    };
+    const ruleText = k => { const r = k.match(/^Rule (\d+)/), t = r && HARP.rules[r[1]]; return t ? `${capital(t)} (rule ${r[1]})` : k; };
+    $$(".two").innerHTML = table("Reason", reasons, k => k.replace(/^Discarded by HARP L(\d)$/, "Implausible at HARP level $1").replace("Discarded by HARP unkeep", "HARP category that was not kept")) + "</div>"
+      + (rules.length ? table("Broken HARP rule", rules, ruleText) + `<p class="note" style="margin-top:8px">Streamlines can break several rules, so these can add up to more than the total.</p></div>` : "");
+  }
+}
+
+// HARP table
+{
+  const lost = harp.filter(h => isOk(h) && h.label.includes(99999)).reduce((s, h) => s + h.count, 0);
+  if (lost > 0.01*M.total) $("noteHarp").textContent = `${pct(lost/M.total)} of the streamlines have an end that isn't in any region. This is common if the tractogram was not filtered with HARP, which crops the ends at the regions. The numbers below are then only approximate.`;
+}
+$("split").innerHTML = [["Plausible", nOk, "plausible"], ["Implausible", nBad, "implausible"]].filter(x => x[1] > 0)
+  .map(([k, v, c]) => `<div style="flex:${v} 1 0;background:var(--${c})" data-tip="${k}: ${fmt(v)} (${pct(v/M.total)})">${v/M.total > 0.3 ? `${k} ${pct(v/M.total)}` : ""}</div>`).join("");
+const largest = Math.max(...harp.map(h => h.count));
+const harpRow = h => `<tr class="pick" tabindex="0" aria-selected="false" data-label="${h.label}" data-tip="${esc(h.name)}\nLabel: ${h.label}"><td>${esc(title(h))}</td><td class="share"><i style="width:${100*h.count/largest}%;background:var(--${isOk(h) ? "plausible" : "implausible"})"></i></td><td class="num">${fmt(h.count)}</td><td class="num">${pct(h.count/M.total)}</td></tr>`;
+const harpGroup = (name, key, list) => list.length ? `<tr class="head"><td colspan="4"><span class="key" style="background:var(--${key})"></span>${name}</td></tr>` + list.sort((a, b) => b.count - a.count).map(harpRow).join("") : "";
+$("harp").innerHTML = `<thead><tr><th>Category</th><th></th><th class="num">Count</th><th class="num">Share</th></tr></thead><tbody>${harpGroup("Implausible, by broken rule", "implausible", harp.filter(h => h.label[0] < 0))}${harpGroup("Plausible, by connected regions", "plausible", harp.filter(isOk))}${harpGroup("Not checked", "axis", harp.filter(h => h.label[0] === 0))}</tbody>`;
+
+// Connections between regions
+if (hasHarp) {
+  const first = [201, 202, 301, 302, 203, 50301], last = [1, 99999], rank = r => first.includes(r) ? first.indexOf(r) - 100 : last.includes(r) ? 1e9 + last.indexOf(r) : r;
+  const ids = [...new Set(harp.filter(isOk).flatMap(h => h.label))].sort((a, b) => rank(a) - rank(b));
+  const at = (a, b) => harp.find(h => isOk(h) && ((h.label[0] === a && h.label[1] === b) || (h.label[0] === b && h.label[1] === a)));
+  const top = Math.max(1, ...harp.filter(isOk).map(h => h.count)), c = 52, x0 = 190, w = x0 + ids.length*c + 4, hgt = ids.length*c + 26;
+  const ramp = [[204,227,253],[132,185,243],[51,140,237],[35,112,205],[14,61,126]];
+  const shade = t => { const k = Math.min(t*4, 3.999), i = Math.floor(k); return ramp[i].map((v, m) => Math.round(v + (ramp[i+1][m] - v)*(k - i))); };
+  let s = "";
+  ids.forEach((a, i) => {
+    s += `<text x="${x0 - 8}" y="${i*c + c/2 + 4}" text-anchor="end">${capital(region(a).split(",")[0])}</text><text x="${x0 + i*c + c/2}" y="${ids.length*c + 18}" text-anchor="middle">${code(a)}</text>`;
+    ids.slice(0, i + 1).forEach((b, j) => {
+      const h = at(a, b), n = h ? h.count : 0, t = Math.log1p(n)/Math.log1p(top), rgb = shade(t);
+      s += `<g data-tip="${esc(capital(region(b)))} – ${esc(region(a))}\n${fmt(n)} streamlines (${pct(n/M.total)})"><rect x="${x0 + j*c + 1}" y="${i*c + 1}" width="${c - 2}" height="${c - 2}" rx="4" fill="${n ? `rgb(${rgb})` : "var(--grid)"}"/>`
+        + `<text class="in" x="${x0 + j*c + c/2}" y="${i*c + c/2 + 4}" text-anchor="middle" style="fill:${!n ? "var(--ink2)" : t > 0.55 ? "#fff" : "#0b0b0b"}">${n >= 10000 ? Math.round(n/1000) + "K" : n >= 1000 ? (n/1000).toFixed(1) + "K" : n}</text></g>`;
+    });
+  });
+  $("matrix").innerHTML = ids.length ? `<svg viewBox="0 0 ${w} ${hgt}" style="width:100%;max-width:${w*1.15}px;display:block;margin-top:12px" role="img" aria-label="Number of streamlines between regions. The same numbers are in the HARP table.">${s}</svg>` : "<p>No plausible streamlines.</p>";
+}
+
+// Length histogram
+{
+  const H = {width: M.histogram.width, plausible: M.histogram.groups.plausible || M.histogram.groups.all, implausible: M.histogram.groups.implausible || M.histogram.groups.all.map(() => 0)}, first = hasHarp ? "Plausible" : "Streamlines", W = 620, Ht = 300, l = 52, r = 16, t = 12, b = 40, n = H.plausible.length, sum = H.plausible.map((v, i) => v + H.implausible[i]);
+  const raw = Math.max(...sum), mag = 10**Math.floor(Math.log10(raw)), step = Math.max(1, [0.2, 0.5, 1, 2].map(k => k*mag).find(k => raw/k <= 5) || 2*mag), top = Math.ceil(raw/step)*step;
+  const X = v => l + v/(n*H.width)*(W - l - r), Y = v => Ht - b - v/top*(Ht - t - b), both = nOk && nBad;
+  let s = "";
+  for (let v = 0; v <= top + 1e-6; v += step) s += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--${v ? "grid" : "axis"})"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end">${top >= 10000 ? (v ? +(v/1000).toFixed(1) + "K" : 0) : fmt(v)}</text>`;
+  for (let v = 0; v <= n*H.width; v += 50) s += `<text x="${X(v)}" y="${Ht - b + 18}" text-anchor="middle">${v}</text>`;
+  s += `<text x="${(l + W - r)/2}" y="${Ht - 4}" text-anchor="middle">Length (mm)</text>`;
+  for (let i = 0; i < n; i++) {
+    const x = X(i*H.width) + 0.75, w = X(H.width) - X(0) - 1.5, a = H.plausible[i], c = H.implausible[i], y1 = Y(a), y2 = Y(a + c), gap = a && c && y1 - y2 > 3 ? 1.5 : 0;
+    s += `<g data-tip="${i*H.width}–${(i + 1)*H.width} mm\n${nOk || !hasHarp ? first + ": " + fmt(a) : ""}${both ? "\n" : ""}${nBad ? "Implausible: " + fmt(c) : ""}"><rect x="${X(i*H.width)}" y="${t}" width="${w + 1.5}" height="${Ht - t - b}" fill="transparent"/>`
+      + (a ? `<rect x="${x}" y="${y1}" width="${w}" height="${Y(0) - y1}" fill="var(--plausible)"/>` : "") + (c ? `<rect x="${x}" y="${y2}" width="${w}" height="${Math.max(y1 - y2 - gap, 0.5)}" fill="var(--implausible)"/>` : "") + "</g>";
+  }
+  const part = (k, m) => m ? `${k} mean ${m.mean.toFixed(1)} mm, median ${m.median.toFixed(1)} mm` : "";
+  $("noteLength").textContent = `Number of streamlines in each ${H.width} mm.` + (both ? ` ${part("Plausible:", M.length.plausible)}. ${part("Implausible:", M.length.implausible)}.` : "");
+  $("histogram").innerHTML = (both ? `<p class="note" style="margin-top:10px"><span class="key" style="background:var(--plausible)"></span>Plausible &nbsp; <span class="key" style="background:var(--implausible)"></span>Implausible</p>` : "")
+    + `<svg viewBox="0 0 ${W} ${Ht}" style="width:100%;max-width:760px;display:block;margin-top:8px" role="img" aria-label="Histogram of streamline lengths">${s}</svg>`
+    + `<details><summary>Table</summary><div class="scroll" style="max-height:260px"><table><thead><tr><th>Length (mm)</th><th class="num">${first}</th>${hasHarp ? `<th class="num">Implausible</th>` : ""}</tr></thead><tbody>${sum.map((v, i) => `<tr><td>${i*H.width}–${(i + 1)*H.width}</td><td class="num">${fmt(H.plausible[i])}</td>${hasHarp ? `<td class="num">${fmt(H.implausible[i])}</td>` : ""}</tr>`).join("")}</tbody></table></div></details>`;
+}
+
+// Left-right balance
+if (hasHarp) {
+  const count = (a, b) => (harp.find(h => h.label[0] === Math.min(a, b) && h.label[1] === Math.max(a, b)) || {count: 0}).count;
+  const pairs = [["Cortex – cortex, same side", [201,201], [202,202]], ["Cortex – subcortex, same side", [201,301], [202,302]], ["Cortex – subcortex, other side", [201,302], [202,301]], ["Cortex – brain stem", [201,4], [202,4]], ["Cortex – cerebellar cortex", [201,203], [202,203]],
+                 ["Subcortex – subcortex, same side", [301,301], [302,302]], ["Subcortex – brain stem", [301,4], [302,4]], ["Subcortex – cerebellar cortex", [301,203], [302,203]]]
+    .map(([k, l, r]) => ({k, l: count(...l), r: count(...r)})).filter(p => p.l + p.r > 0).map(p => ({...p, d: (p.r - p.l)/(p.l + p.r)}));
+  const top = Math.max(0.1, ...pairs.map(p => Math.abs(p.d)));
+  $("balance").innerHTML = `<table style="margin-top:10px"><thead><tr><th>Connection</th><th class="num">Left</th><th class="num">Right</th><th style="width:26%;text-align:center">← left | right →</th><th class="num">Difference</th></tr></thead><tbody>${pairs.map(p => {
+    const w = 50*Math.abs(p.d)/top;
+    return `<tr><td>${p.k}</td><td class="num">${fmt(p.l)}</td><td class="num">${fmt(p.r)}</td><td><div style="position:relative;height:12px;border-left:0;background:linear-gradient(var(--axis),var(--axis)) center/1px 100% no-repeat"><i style="position:absolute;top:2px;height:8px;background:var(--plausible);width:${w}%;${p.d < 0 ? `right:50%;border-radius:4px 0 0 4px` : `left:50%;border-radius:0 4px 4px 0`}"></i></div></td><td class="num">${(100*Math.abs(p.d)).toFixed(1)}% ${Math.abs(p.d) < 5e-4 ? "" : p.d < 0 ? "left" : "right"}</td></tr>`; }).join("")}</tbody></table>`;
+}
+
+// Tracking details
+{
+  const row = (k, v) => `<tr><td>${esc(k)}</td><td>${Array.isArray(v) ? v.map(x => `<code>${esc(x)}</code>`).join("<br>") : esc(typeof v === "number" && v >= 1000 ? fmt(v) : v)}</td></tr>`;
+  const list = Object.entries(D.details).filter(([k]) => $("discarded").hidden || !/discard report/i.test(k)), objects = list.filter(([, v]) => v && typeof v === "object" && !Array.isArray(v));
+  $("details").innerHTML = !list.length ? `<p class="note">No details were given for the tractogram, e.g. the .json file written by the track command.</p>`
+    : (D.details.Command ? `<p style="margin:8px 0"><code>${esc(D.details.Command)}</code></p>` : "") + objects.map(([k, v]) => `<details ${/discard|summary/i.test(k) ? "open" : ""}><summary>${esc(k.charAt(0) + k.slice(1).toLowerCase())}</summary><table><tbody>${Object.entries(v).filter(x => !/report/i.test(k) || x[1] !== 0).map(x => row(...x)).join("")}</tbody></table></details>`).join("");
+}
+
+async function unpack(text, Type) {
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  return new Type(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+}
+
+// Slices of the density image
+async function makeSlices() {
+  const I = D.image, [nx, ny, nz] = I.dims, vol = {density: await unpack(I.density, Uint8Array), direction: await unpack(I.direction, Uint8Array)};
+  $("noteImage").textContent = `Uses all streamlines, with ${I.voxel} mm voxels. Brightness is the number of streamlines in log scale, and is at its highest from ${fmt(I.top)}. The left side of the brain is on the left.`;
+  let mode = "direction";
+  // [name, slice axis, horizontal axis, vertical axis, labels: left, right, top]
+  const draws = [["Sagittal", 0, 1, 2, "P", "A", "S"], ["Coronal", 1, 0, 2, "L", "R", "S"], ["Axial", 2, 0, 1, "L", "R", "A"]].map(([name, s, h, v, l, r, t]) => {
+    const box = document.createElement("div");
+    box.innerHTML = `<div class="slice"><canvas></canvas><span style="left:8px;top:50%">${l}</span><span style="right:8px;top:50%">${r}</span><span style="left:50%;top:6px">${t}</span></div><label style="margin-top:8px;width:100%"><span style="white-space:nowrap;min-width:120px"></span><input type="range" min="0" max="${I.dims[s] - 1}" aria-label="${name} slice"></label>`;
+    $("slices").append(box);
+    const cv = box.querySelector("canvas"), input = box.querySelector("input"), text = box.querySelector("label span"), n = I.dims, stride = [1, nx, nx*ny];
+    // All three have the same height
+    cv.width = n[h]; cv.height = n[v]; cv.parentElement.style.aspectRatio = `${ny} / ${ny}`; cv.style.height = "100%"; cv.style.objectFit = "contain";
+    input.value = Math.round(n[s]*(s === 0 ? 0.47 : 0.5));
+    const draw = () => {
+      const ctx = cv.getContext("2d"), img = ctx.createImageData(n[h], n[v]), k = +input.value;
+      for (let y = 0; y < n[v]; y++) for (let x = 0; x < n[h]; x++) {
+        const i = k*stride[s] + x*stride[h] + (n[v] - 1 - y)*stride[v], o = 4*(y*n[h] + x);
+        for (let m = 0; m < 3; m++) img.data[o + m] = mode === "density" ? vol.density[i] : vol.direction[3*i + m];
+        img.data[o + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      text.textContent = `${name} ${"xyz"[s]} = ${(I.origin[s] + k*I.voxel).toFixed(0)} mm`;
+    };
+    input.oninput = draw; draw();
+    return draw;
+  });
+  $("imageModes").onclick = e => { if (!e.target.dataset.image) return; mode = e.target.dataset.image; press($("imageModes"), e.target); draws.forEach(f => f()); };
+}
+const press = (group, on) => group.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === on));
+
+const makeProgram = (gl, vs, fs) => {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, "#version 300 es\nprecision highp float;\n" + src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return new Proxy({p}, {get: (o, k) => k in o ? o[k] : (o[k] = gl.getUniformLocation(p, k))});
+};
+
+// 3D view. Streamlines are drawn as thin quads that face the viewer, because WebGL lines are always 1 pixel wide.
+async function make3D() {
+  const canvas = $("gl"), gl = canvas.getContext("webgl2", {antialias: true});
+  if (!gl) throw new Error("This browser can't show 3D graphics (WebGL 2). The rest of the report still works.");
+  const [points, verts, faces] = await Promise.all([unpack(D.lines.data, Uint16Array), unpack(D.surface.vertices, Uint16Array), unpack(D.surface.faces, Uint32Array)]);
+  const P = D.lines.points, R = D.lines.ranges, count = points.length/3/P, S = P - 1;
+
+  const seg = new Uint16Array(count*S*6);
+  for (let i = 0, o = 0; i < count; i++) for (let k = 0; k < S; k++, o += 6) seg.set(points.subarray(3*(i*P + k), 3*(i*P + k + 2)), o);
+
+  const normals = new Float32Array(verts.length);
+  for (let f = 0; f < faces.length; f += 3) {
+    const [a, b, c] = [3*faces[f], 3*faces[f+1], 3*faces[f+2]], u = [0,1,2].map(m => verts[b+m] - verts[a+m]), v = [0,1,2].map(m => verts[c+m] - verts[a+m]);
+    const n = [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]];
+    for (const i of [a, b, c]) for (let m = 0; m < 3; m++) normals[i+m] += n[m];
+  }
+
+  const program = (vs, fs) => makeProgram(gl, vs, fs);
+  const lines = program(`
+    layout(location=0) in vec3 a; layout(location=1) in vec3 b;
+    uniform mat4 view; uniform vec2 size; uniform float width; uniform vec3 eye; uniform int mode; uniform vec3 color;
+    out vec3 col;
+    void main() {
+      vec4 A = view*vec4(a,1.), B = view*vec4(b,1.);
+      vec2 d = (B.xy - A.xy)*size; float len = length(d); d = len > 0. ? d/len : vec2(1.,0.);
+      vec4 p = (gl_VertexID & 1) == 0 ? A : B;
+      p.xy += vec2(-d.y, d.x)*((gl_VertexID & 2) == 0 ? -1. : 1.)*width/size;
+      vec3 t = normalize(b - a + 1e-9);
+      float light = 0.45 + 0.55*sqrt(max(0., 1. - pow(dot(t, eye), 2.)));
+      col = (mode == 0 ? abs(t) : color)*light*(1. - 0.35*(p.z*0.5 + 0.5));
+      gl_Position = p;
+    }`, `in vec3 col; out vec4 o; void main() { o = vec4(col, 1.); }`);
+  // Only the outline of the brain is drawn, so the streamlines in it stay visible
+  const brain = program(`
+    layout(location=0) in vec3 a; layout(location=1) in vec3 n; uniform mat4 view; uniform vec3 eye; out float rim;
+    void main() { gl_Position = view*vec4(a,1.); rim = 1. - abs(dot(normalize(n), eye)); }`,
+    `in float rim; uniform float opacity; out vec4 o; void main() { o = vec4(vec3(0.72,0.78,0.85), opacity*(0.04 + 0.6*pow(rim, 2.5))); }`);
+
+  const buffer = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  const lineArray = gl.createVertexArray(); gl.bindVertexArray(lineArray);
+  const segBuffer = buffer(seg);
+  for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
+  const brainArray = gl.createVertexArray(); gl.bindVertexArray(brainArray);
+  buffer(verts);   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, true, 0, 0);
+  buffer(normals); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  buffer(faces, gl.ELEMENT_ARRAY_BUFFER);
+
+  const lo = [1, 1, 1], hi = [0, 0, 0];
+  const shape = verts.length ? verts : points;
+  $("brain").hidden = !verts.length;
+  for (let i = 0; i < shape.length; i++) { const v = shape[i]/65535, m = i%3; lo[m] = Math.min(lo[m], v); hi[m] = Math.max(hi[m], v); }
+  const home = lo.map((v, m) => (v + hi[m])/2);
+  const cam = {yaw: 215, pitch: 22, zoom: 1, center: [...home]};
+  const VIEWS = {Left: [180, 0], Right: [0, 0], Front: [90, 0], Back: [-90, 0], Top: [-90, 90], Bottom: [-90, -90]};
+  let label = null, mode = 0, groups = Object.keys(M.histogram.groups), shown = Object.fromEntries(groups.map(k => [k, true])), queued = false;
+
+  const frame = () => {
+    const y = cam.yaw*Math.PI/180, p = cam.pitch*Math.PI/180;
+    const f = [Math.cos(p)*Math.cos(y), Math.cos(p)*Math.sin(y), Math.sin(p)], r = [-Math.sin(y), Math.cos(y), 0];
+    return {f, r, u: [f[1]*r[2] - f[2]*r[1], f[2]*r[0] - f[0]*r[2], f[0]*r[1] - f[1]*r[0]]};   // f points to the viewer
+  };
+  const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const render = () => {
+    queued = false;
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth*dpr), h = Math.round(canvas.clientHeight*dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const {f, r, u} = frame(), s = 1.75*cam.zoom, sx = s*Math.min(1, h/w), sy = s*Math.min(1, w/h), c = cam.center;
+    const view = [sx*r[0], sy*u[0], -f[0]*0.9, 0, sx*r[1], sy*u[1], -f[1]*0.9, 0, sx*r[2], sy*u[2], -f[2]*0.9, 0, -sx*dot(r, c), -sy*dot(u, c), 0.9*dot(f, c), 1];
+    gl.viewport(0, 0, w, h); gl.clearColor(0.063, 0.071, 0.078, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+
+    gl.useProgram(lines.p); gl.bindVertexArray(lineArray); gl.bindBuffer(gl.ARRAY_BUFFER, segBuffer);
+    gl.uniformMatrix4fv(lines.view, false, view); gl.uniform2f(lines.size, w, h); gl.uniform1f(lines.width, 1.3*dpr*Math.min(2, Math.sqrt(cam.zoom))); gl.uniform3fv(lines.eye, f); gl.uniform1i(lines.mode, mode);
+    const draw = (name, ok) => {
+      const [beg, n] = R[name] || [0, 0];
+      if (!n) return;
+      gl.uniform3fv(lines.color, ok ? [0.33, 0.66, 1] : [1, 0.52, 0.24]);
+      for (const i of [0, 1]) gl.vertexAttribPointer(i, 3, gl.UNSIGNED_SHORT, true, 12, 12*beg*S + 6*i);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n*S);
+    };
+    if (label) draw(label, !label.startsWith("-"));
+    else for (const k of groups) if (shown[k]) draw(k, k !== "implausible");
+
+    const opacity = +$("opacity").value;
+    if (opacity > 0 && faces.length) {
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);      // Adding the colors does not depend on the order of the faces
+      gl.useProgram(brain.p); gl.bindVertexArray(brainArray); gl.uniformMatrix4fv(brain.view, false, view); gl.uniform3fv(brain.eye, f); gl.uniform1f(brain.opacity, opacity*0.6);
+      gl.drawElements(gl.TRIANGLES, faces.length, gl.UNSIGNED_INT, 0);
+    }
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    [["R", 0, 1], ["L", 0, -1], ["A", 1, 1], ["P", 1, -1], ["S", 2, 1], ["I", 2, -1]].forEach(([, m, sign], i) => {
+      const el = $("axes").children[i], x = sign*r[m], z = sign*u[m];
+      el.style.left = W - 46 + 32*x + "px"; el.style.top = H - 46 - 32*z + "px"; el.style.opacity = Math.hypot(x, z) < 0.35 ? 0 : 0.35 + 0.65*Math.hypot(x, z);
+    });
+  };
+  const update = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
+
+  const caption = () => {
+    const h = label && harp.find(x => String(x.label) === label), sum = f => groups.filter(f).reduce((s, k) => s + R[k][1], 0);
+    $("caption").textContent = h ? `${title(h)}: ${fmt(R[label][1])} of ${fmt(h.count)} streamlines` : `Random sample: ${fmt(sum(k => shown[k]))} of ${fmt(M.total)} streamlines`;
+    $("note3d").textContent = `The overall view is a random sample of ${fmt(sum(() => true))} streamlines.` + (hasHarp ? " Each category has its own sample, so small ones can be seen too." : "");
+  };
+  const pick = name => {
+    label = label === name ? null : name;
+    document.querySelectorAll("tr.pick").forEach(t => t.setAttribute("aria-selected", t.dataset.label === label));
+    caption(); update();
+  };
+
+  $("axes").innerHTML = "RLAPSI".split("").map(c => `<span>${c}</span>`).join("");
+  $("presets").innerHTML = Object.keys(VIEWS).map(k => `<button data-view="${k}">${k}</button>`).join("");
+  $("presets").onclick = e => { const v = VIEWS[e.target.dataset.view]; if (v) { [cam.yaw, cam.pitch] = v; cam.center = [...home]; cam.zoom = 1; update(); } };
+  $("colors").onclick = e => { if (e.target.dataset.mode) { mode = +e.target.dataset.mode; press($("colors"), e.target); update(); } };
+  if (hasHarp && R.plausible[1] && R.implausible[1]) {
+    $("status").innerHTML = groups.map(k => `<label><input type="checkbox" checked data-status="${k}">${k[0].toUpperCase() + k.slice(1)}</label>`).join("");
+    $("status").onchange = e => { shown[e.target.dataset.status] = e.target.checked; if (label) pick(label); caption(); update(); };
+  }
+  $("harp").onclick   = e => { const t = e.target.closest("tr.pick"); if (t) pick(t.dataset.label); };
+  $("harp").onkeydown = e => { const t = e.target.closest("tr.pick"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pick(t.dataset.label); } };
+  $("opacity").oninput = update;
+  const zoom = k => { cam.zoom = Math.min(12, Math.max(0.5, cam.zoom*k)); update(); };
+  $("zoomIn").onclick = () => zoom(1.25); $("zoomOut").onclick = () => zoom(0.8);
+  canvas.addEventListener("wheel", e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(Math.exp(-e.deltaY*0.002)); } }, {passive: false});
+  canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId);
+  canvas.onpointermove = e => {
+    if (!canvas.hasPointerCapture(e.pointerId)) return;
+    if (e.shiftKey) {
+      const {r, u} = frame(), k = 1/(1.75*cam.zoom*Math.min(canvas.clientWidth, canvas.clientHeight)/2);
+      cam.center = cam.center.map((v, m) => v - k*(e.movementX*r[m] - e.movementY*u[m]));
+    } else { cam.yaw -= 0.4*e.movementX; cam.pitch = Math.max(-90, Math.min(90, cam.pitch + 0.4*e.movementY)); }
+    update();
+  };
+  canvas.onkeydown = e => {
+    const k = {ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5]}[e.key];
+    if (k) { e.preventDefault(); cam.yaw += k[0]; cam.pitch = Math.max(-90, Math.min(90, cam.pitch + k[1])); update(); }
+    else if (e.key === "+") zoom(1.25); else if (e.key === "-") zoom(0.8);
+  };
+  new ResizeObserver(update).observe(canvas);
+  caption(); update();
+}
+
+// Density and crossing angle of each triangle, from the outer and inner sides of both hemispheres
+async function makeMap(name, title) {
+  const C = D.maps[name], s = M.surfaces[name];
+  if (!C) return;
+  const section = document.createElement("section"), $$ = x => section.querySelector(x);
+  section.id = name; section.style.marginTop = "16px";
+  section.innerHTML = `<h2>${title}</h2><p class="note"></p><div class="bar">${C.unfolded ? `<label>Unfold <input type="range" min="0" max="1" step="0.02" value="0" style="width:110px"></label>` : ""}<button>Reset view</button></div><div class="map"><canvas></canvas></div><div class="scales"></div><table style="max-width:640px;margin-top:12px"></table>`;
+  $("surfaces").append(section);
+  try { await drawMap(C, s, $$); } catch (e) { console.error(e); $$(".note").textContent = e.message; }
+}
+async function drawMap(C, s, $$) {
+  const RAMPS = [[[20,52,110],[37,125,224],[214,234,255]], [[84,34,10],[232,104,38],[255,226,204]]];       // Low, middle, high
+  const css = r => `linear-gradient(90deg,${r.map(c => `rgb(${c})`).join(",")})`, low = Math.min(0.1, C.top/10);
+  const V = await unpack(C.vertices, Uint16Array), U = C.unfolded ? await unpack(C.unfolded, Uint16Array) : V, F = await unpack(C.faces, Uint32Array), density = await unpack(C.density, Float32Array), angle = await unpack(C.angle, Uint8Array), nf = F.length/3;
+  $$(".note").textContent = `Measured with all streamlines and all ${fmt(s.triangles)} triangles of ${C.file === M.surface ? `the ${C.unfolded ? "cortex" : "subcortex"} in ` : ""}${C.file}. A streamline counts once for each triangle it crosses, whether it ends there or passes through. The surface shown here is simplified to ${fmt(nf)} triangles, and each shows the mean of the original ones it covers. The table has the values from the original surface.`;
+  $$(".scales").innerHTML = [["Density (log scale)", low.toFixed(low < 0.1 ? 3 : 1), `≥ ${C.top.toFixed(1)} per mm²`], ["Crossing angle", "0° (along the surface)", "90° (straight through)"]]
+    .map(([k, a, b], i) => `<span class="scale"><span>${k}: ${a}</span><i style="background:${css(RAMPS[i])}"></i><span>${b}</span></span>`).join("") + `<span class="scale" style="grid-template-columns:28px auto"><i style="background:#5a5d61"></i><span>No streamlines</span></span>`;
+  const line = (k, f) => `<tr><td>${k}</td><td class="num">${f(s.left)}</td><td class="num">${f(s.right)}</td></tr>`;
+  $$("table").innerHTML = `<thead><tr><th></th><th class="num">Left</th><th class="num">Right</th></tr></thead><tbody>${line("Surface area with streamlines", x => pct(x.reached))}${line("Triangle crossings", x => fmt(x.crossings))}${line("Mean density (streamlines per mm²)", x => x.density.toFixed(2))}${line("Mean crossing angle", x => x.angle.toFixed(1) + "°")}</tbody>`;
+
+  const box = $$(".map"), slider = $$("input"), canvas = box.querySelector("canvas"), gl = canvas.getContext("webgl2", {antialias: true});
+  if (!gl) throw new Error("This browser can't show 3D graphics (WebGL 2).");
+  const pos = new Uint16Array(9*nf), pos2 = new Uint16Array(9*nf), val = new Float32Array(6*nf);
+  for (let f = 0; f < nf; f++) {
+    for (let j = 0; j < 3; j++) for (let m = 0; m < 3; m++) { pos[9*f + 3*j + m] = V[3*F[3*f + j] + m]; pos2[9*f + 3*j + m] = U[3*F[3*f + j] + m]; }
+    const a = density[f] ? Math.max(0, Math.log(density[f]/low)/Math.log(C.top/low)) : -1, b = density[f] ? angle[f]/180 : -1;
+    for (let j = 0; j < 3; j++) { val[6*f + 2*j] = a; val[6*f + 2*j + 1] = b; }
+  }
+  const P = makeProgram(gl, `
+    layout(location=0) in vec3 a; layout(location=1) in vec3 b; layout(location=2) in vec2 v;
+    uniform mat3 view; uniform vec3 center; uniform vec2 scale; uniform float unfold; uniform int which;
+    out vec3 p; flat out float value; flat out int face;
+    void main() { p = view*(mix(a, b, unfold) - center); gl_Position = vec4(p.xy*scale, -p.z, 1.); value = which == 0 ? v.x : v.y; face = gl_VertexID/3 + 1; }`, `
+    in vec3 p; flat in float value; flat in int face; uniform vec3 ramp[3]; uniform bool pick; out vec4 o;
+    void main() {
+      if (pick) { o = vec4(face & 255, (face >> 8) & 255, (face >> 16) & 255, 255)/255.; return; }
+      vec3 c = value < 0. ? vec3(0.35, 0.365, 0.38) : value < 0.5 ? mix(ramp[0], ramp[1], value*2.) : mix(ramp[1], ramp[2], min(value*2. - 1., 1.));
+      float l = abs(normalize(cross(dFdx(p), dFdy(p))).z);
+      o = vec4(c*(0.5 + 0.5*l), 1.);
+    }`);
+  gl.bindVertexArray(gl.createVertexArray());
+  [[pos, 3, gl.UNSIGNED_SHORT, true], [pos2, 3, gl.UNSIGNED_SHORT, true], [val, 2, gl.FLOAT, false]].forEach(([data, n, type, norm], i) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, norm, 0, 0);
+  });
+  const middle = (beg, end) => { const lo = [1,1,1], hi = [0,0,0]; for (let i = 9*beg; i < 9*end; i++) { const m = i%3, x = pos[i]/65535; lo[m] = Math.min(lo[m], x); hi[m] = Math.max(hi[m], x); } return {center: lo.map((x, m) => (x + hi[m])/2), size: lo.map((x, m) => hi[m] - x)}; };
+  const halves = [[0, C.left], [C.left, nf]].map(([a, b]) => ({first: 3*a, n: 3*(b - a), ...middle(a, b)})), long = Math.max(halves[0].size[1], halves[1].size[1]), tall = Math.max(halves[0].size[2], halves[1].size[2]);
+  const VIEWS = [["Left, outer side", 0, 180], ["Left, inner side", 0, 0], ["Right, inner side", 1, 180], ["Right, outer side", 1, 0]];
+  box.insertAdjacentHTML("beforeend", VIEWS.map((v, i) => `<span style="left:${12.5 + 25*i}%;bottom:6px">${v[0]}</span>`).join("") + `<b style="top:8px">Density</b><b style="top:50%">Crossing angle</b>`);
+
+  let yaw = 0, pitch = 0, queued = false, picked = null;
+  const target = gl.createFramebuffer(), draw = pick => {
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.width = Math.round(canvas.clientWidth*dpr), h = canvas.height = Math.round(canvas.clientHeight*dpr), cw = w/4, ch = h/2;
+    if (pick) {
+      const tex = gl.createTexture(), depth = gl.createRenderbuffer();
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      gl.clearColor(0, 0, 0, 0);
+    } else gl.clearColor(0.063, 0.071, 0.078, 1);
+    gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    gl.useProgram(P.p); gl.uniform1f(P.unfold, slider ? +slider.value : 0); gl.uniform1i(P.pick, pick);
+    const zoom = Math.min(1.9*cw/long, 1.7*ch/tall);
+    gl.uniform2f(P.scale, zoom/cw, zoom/ch);
+    for (let row = 0; row < 2; row++) {
+      gl.uniform1i(P.which, row); gl.uniform3fv(P["ramp"], RAMPS[row].flat().map(x => x/255));
+      VIEWS.forEach(([, side, y0], i) => {
+        const y = (y0 + yaw)*Math.PI/180, p = pitch*Math.PI/180, f = [Math.cos(p)*Math.cos(y), Math.cos(p)*Math.sin(y), Math.sin(p)], r = [-Math.sin(y), Math.cos(y), 0];
+        const u = [f[1]*r[2] - f[2]*r[1], f[2]*r[0] - f[0]*r[2], f[0]*r[1] - f[1]*r[0]];
+        gl.uniformMatrix3fv(P.view, false, [r[0], u[0], f[0], r[1], u[1], f[1], r[2], u[2], f[2]]); gl.uniform3fv(P.center, halves[side].center);
+        gl.viewport(i*cw, (1 - row)*ch + (row ? 6*dpr : 0), cw, ch); gl.drawArrays(gl.TRIANGLES, halves[side].first, halves[side].n);
+      });
+    }
+    if (pick) { picked = {w, h, dpr, px: new Uint8Array(4*w*h)}; gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, picked.px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); draw(false); }
+  };
+  const update = () => { picked = null; if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(false); }); } };
+  canvas.onpointerdown = e => canvas.setPointerCapture(e.pointerId);
+  canvas.onpointermove = e => {
+    if (canvas.hasPointerCapture(e.pointerId)) { delete canvas.dataset.tip; yaw -= 0.5*e.movementX; pitch = Math.max(-90, Math.min(90, pitch + 0.5*e.movementY)); update(); return; }
+    if (!picked) draw(true);
+    const r = canvas.getBoundingClientRect(), x = Math.floor((e.clientX - r.left)*picked.dpr), y = picked.h - 1 - Math.floor((e.clientY - r.top)*picked.dpr), i = 4*(y*picked.w + x), f = (picked.px[i] | picked.px[i+1] << 8 | picked.px[i+2] << 16) - 1;
+    if (!(f >= 0)) delete canvas.dataset.tip;
+    else canvas.dataset.tip = density[f] ? `${density[f].toFixed(2)} streamlines per mm²\nMean crossing angle ${(angle[f]/2).toFixed(0)}°` : "No streamlines";
+  };
+  if (slider) slider.oninput = update;
+  $$("button").onclick = () => { yaw = pitch = 0; if (slider) slider.value = 0; update(); };
+  new ResizeObserver(update).observe(canvas); update();
+}
+
+const failed = (el, e) => { console.error(e); el.hidden = false; el.textContent = e.message; };
+make3D().catch(e => failed($("failed"), e));
+makeMap("cortex", "Cortical surface (white matter)").then(() => makeMap("subcortex", "Subcortical regions"));
+makeSlices().catch(e => failed($("noteImage"), e));
+</script>
+</body>
+</html>

@@ -1,7 +1,13 @@
 addColor
 ========
 
-adds colors to streamlines (.vtk only)
+adds direction-encoded colors to streamlines (.vtk or .trx)
+
+.. figure:: ../figures/tubes.svg
+    :width: 100%
+    :alt: Colors of directions
+
+    Streamlines without and with the colors: red is left-right, green is front-back and blue is up-down.
 
 |
 

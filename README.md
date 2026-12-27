@@ -10,7 +10,7 @@ Trekker offers state-of-the-art tractography tools to study the structural conne
 - A comprehensive set of **tractogram filtering** options, including support for anatomical constraints using surface meshes.
 - Compatibility with **.vtk** format, to enable the use of powerful third-party 3D rendering software, such as [Paraview](https://www.paraview.org/), for easy and high-quality visualizations.
 - **Support for asymmetric FODs**, providing greater flexibility in fiber tracking.
-- Several features designed for high-performance computing (HPC), including **multithreading**, **time-limited tracking**, and a user-friendly **command line interface**.
+- Several features designed for high-performance computing (HPC), including **multithreading**, **tracking on NVIDIA GPUs**, **time-limited tracking**, and a user-friendly **command line interface**.
 
 🏆 **Awards and Recognitions:**
 
@@ -29,6 +29,8 @@ Download the appropriate stand-alone executable for your operating system:
 *   **Windows:** :download: [windows_binary.zip](https://github.com/dmritrekker/trekker/releases/download/v1.0.0/windows_binary.zip)
 
 After downloading and extracting the archive, you can run the executable.
+
+These executables do not have GPU support. To use the `--useCuda` option, build Trekker from source.
 
 **Testing:**
 
@@ -58,6 +60,7 @@ Trekker is natively supported on Linux, Windows, and macOS. Trekker can be insta
 *   **CMake**: min v3.15.0
 *   **OpenMP**
 *   **LibTorch**: if you want autoencoder support
+*   **CUDA**: if you want to use NVIDIA GPUs for tracking, on Linux (CMake v3.18 or newer is needed)
 *   **C/C++ Compiler**: The following compilers have been tested and are known to work:
     *   **GCC** (min v9.0)
     *   **Clang**: v18.0.0 (v19 is known not to work)
@@ -104,6 +107,18 @@ sh build_linux.sh
 
 
 Edit the `build_linux.sh` script to customize your installation.
+
+#### 3. Optional: tracking on NVIDIA GPUs
+
+GPU support is off by default. To turn it on, install the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads), set `enableCuda=ON` in `build_linux.sh`, delete the `build-static` folder if it exists, and run the script again. If you use your own CMake commands, add `-DENABLE_CUDA=ON`.
+
+You can then use the GPU with the `--useCuda` option of the `track` command:
+
+```bash
+./trekker track FOD.nii.gz --seed WHITE_MATTER.nii.gz --seed_count 1000000 --output OUT_TRACK.trx --useCuda
+```
+
+GPU tracking has only been tested on Linux with an RTX 3090.
 
 #
 #### macOS
@@ -156,7 +171,7 @@ Python 3 is needed for the checks. Number of passed and failed checks are shown 
 ```bash
 ./trekker track \
           FOD.nii.gz \
-          --seed WHITE_MATTER_SURFACE.gii \
+          --seed WHITE_MATTER_SURFACE.gii 2D \
           --seed_surf_useSurfNorm \
           --seed_count 100000 \
           --pathway discard_if_ends_inside WHITE_MATTER.nii.gz \
@@ -168,11 +183,11 @@ Python 3 is needed for the checks. Number of passed and failed checks are shown 
 
 **Fiber filtering example:**
 ```bash
-# You can use the --seed option when filtering too.
+# You can use the --seed option when filtering too. This keeps the streamlines with an end in the thalamus.
 ./trekker filter \
           INP_TRACK.vtk \
           --seed WHITE_MATTER_SURFACE.gii \
-          --pathway require_end_inside LEFT_THAL.nii.gz \
+          --pathway require_end_inside_A LEFT_THAL.nii.gz \
           --output OUT_TRACK.vtk
 ```
 

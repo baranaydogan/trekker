@@ -49,6 +49,7 @@ int main(int argc, char *argv[]) {
     prepHarp(app.add_subcommand("prepHarp", ""));
     prepSuperpeaks(app.add_subcommand("prepSuperpeaks", ""));
     purifibre(app.add_subcommand("purifibre", ""));
+    report(app.add_subcommand("report", ""));
     resample(app.add_subcommand("resample", ""));
     select(app.add_subcommand("select", ""));
     surface_cmd(app.add_subcommand("surface", ""));
@@ -77,6 +78,7 @@ int main(int argc, char *argv[]) {
         "prepHarp",
         "prepSuperpeaks",
         "purifibre",
+        "report",
         "resample",
         "select",
         "surface",

@@ -43,6 +43,18 @@ The output is either a surface or an image:
 
 **Regions**
 
+.. figure:: ../figures/harp_regions.svg
+    :width: 100%
+    :alt: Regions of HARP
+
+    Regions of levels 1 and 2, with their numbers.
+
+.. figure:: ../figures/harp_slices.svg
+    :width: 100%
+    :alt: HARP segmentation
+
+    Level 2 segmentation of HCP subject 100307, as an image.
+
 .. raw:: html
 
    <table style="width: 100%; border-collapse: collapse;">

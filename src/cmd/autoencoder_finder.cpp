@@ -132,7 +132,7 @@ void run_autoencoder_finder()
 {
     parseCommon(numberOfThreads,verbose);
 
-    Eigen::MatrixXf small = load_bin(inp_path1, ref_amount, findim, filedim);
+    Eigen::MatrixXf smallSet = load_bin(inp_path1, ref_amount, findim, filedim);
     Eigen::MatrixXf big = load_bin(inp_path2, input_amount, findim, filedim);
 
     Eigen::MatrixXf X_sorted;
@@ -141,21 +141,21 @@ void run_autoencoder_finder()
     
 
     if(!skipSort) {
-        auto distances = computePairwiseDistances(small);
+        auto distances = computePairwiseDistances(smallSet);
 
-        for(long int i = 0; i < small.rows(); ++i) {
-            Eigen::RowVectorXf this_row = small.row(i);
+        for(long int i = 0; i < smallSet.rows(); ++i) {
+            Eigen::RowVectorXf this_row = smallSet.row(i);
             float totalDist = 0.0f;
-            for(long int j = 0; j < small.rows(); ++j) {
-                float dist = (small.row(i) - small.row(j)).norm();
+            for(long int j = 0; j < smallSet.rows(); ++j) {
+                float dist = (smallSet.row(i) - smallSet.row(j)).norm();
                 totalDist += dist;
             }
             std::cout << i << ": " << totalDist << std::endl;
         }
 
-        X_sorted = reorderFromMostIsolated(small, distances, refSortedIdx);
+        X_sorted = reorderFromMostIsolated(smallSet, distances, refSortedIdx);
     } else {
-        X_sorted = small.eval();
+        X_sorted = smallSet.eval();
     }
     PointCloudMatcher::MatchStreamlineOpts theseOpts;
     theseOpts.matchingType = "rigid";

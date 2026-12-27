@@ -37,6 +37,12 @@ The FOD image stores each coefficient as a separate volume with respect to spher
 	| m | 0    | -1   | 0    | 1    | -2   | -1   | 0    | 1    | 2    | ... |
 	+---+------+------+------+------+------+------+------+------+------+-----+
 
+.. figure:: ../figures/spherical_harmonics.svg
+    :width: 100%
+    :alt: Spherical harmonics
+
+    Spherical harmonics of the first 15 volumes of a symmetric FOD, with positive values in orange and negative ones in blue. m increases from left to right. x points to the right and z points up.
+
 **2.** as a spherical function defined on provided vertices of a sphere
 
 In this case, FOD image stores a spherical function at each voxel. Volume *n* of the FOD image corresponds to the value of the spherical function at the coordinates provided in line *n* of the vertices of the sphere that should be provided after the image. Additionally user should specify if the function is symmetric or asymmetric.
@@ -67,3 +73,11 @@ Trekker's **track** allows for flipping and reordering of the FOD order of direc
         --seed SEED.nii.gz \
         --seed_count 10000 \
         --output OUTPUT.vtk
+
+If the order of directions is wrong, then streamlines leave the bundles early or go in wrong directions. This is easiest to see in the corpus callosum:
+
+.. figure:: ../figures/order_of_directions.svg
+    :width: 100%
+    :alt: Correct and wrong order of directions
+
+    FODs in a coronal slice of HCP subject 100307. Left: correct directions (XYZ). Right: the same FODs with a wrong sign of x (xYZ).
